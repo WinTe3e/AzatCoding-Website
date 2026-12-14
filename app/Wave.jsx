@@ -25,23 +25,24 @@ function surface(){
  }
  return cloud
 }
-export default function Wave(){
+export default function Wave({enabled}){
  const ref=useRef()
  useEffect(()=>{
   const canvas=ref.current,ctx=canvas.getContext('2d')
+  if(enabled===null)return
   const cloud=surface(),projected=cloud.map(()=>[0,0,0])
   const size=140,depths=new Float32Array(size*size),tones=new Float32Array(size*size)
-  const reduced=matchMedia('(prefers-reduced-motion: reduce)')
-  const v=Math.cos(.25),u=Math.sin(.25)
-  let frame,last=0,elapsed=0,visible=false
+  let frame,last=0,elapsed=0
   function draw(now){
-   if(!reduced.matches){
+   if(enabled){
     if(last)elapsed+=Math.min(now-last,60)
     last=now
     frame=requestAnimationFrame(draw)
    }
-   const scroll=reduced.matches?0:Math.min(1,Math.max(0,window.scrollY/window.innerHeight))
-   const yaw=.1+elapsed*.00024+scroll*.85
+   const scroll=!enabled?0:Math.min(1,Math.max(0,window.scrollY/window.innerHeight))
+   const yaw=.1+elapsed*.00042+scroll*.85
+   const tilt=.25+.23*Math.sin(elapsed*.00063)+scroll*.48
+   const v=Math.cos(tilt),u=Math.sin(tilt)
    const c=Math.cos(yaw),b=Math.sin(yaw)
    ctx.setTransform(2,0,0,2,600,600)
    ctx.clearRect(-300,-300,600,600)
@@ -103,22 +104,17 @@ export default function Wave(){
    layer(mode,1-mix)
    layer((mode+1)%3,mix)
   }
-  function restart(){
+  frame=requestAnimationFrame(draw)
+  const observer=new IntersectionObserver(([entry])=>{
    cancelAnimationFrame(frame)
    last=0
-   if(visible)frame=requestAnimationFrame(draw)
-  }
-  const observer=new IntersectionObserver(([entry])=>{
-   visible=entry.isIntersecting
-   restart()
+   if(entry.isIntersecting)frame=requestAnimationFrame(draw)
   })
   observer.observe(canvas)
-  reduced.addEventListener('change',restart)
   return ()=>{
    observer.disconnect()
-   reduced.removeEventListener('change',restart)
    cancelAnimationFrame(frame)
   }
- },[])
+ },[enabled])
  return <div className="art" aria-hidden="true"><canvas ref={ref} width="1200" height="1200"/></div>
 }

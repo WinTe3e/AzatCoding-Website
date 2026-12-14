@@ -1,32 +1,71 @@
 'use client'
-import {useEffect} from 'react'
+import {useEffect,useState} from 'react'
 import {slugs} from './Explore'
 import Lenis from 'lenis'
-export function Motion(){
+export function useMotion(){
+ const [enabled,setEnabled]=useState(null)
+ useEffect(()=>{
+  const media=matchMedia('(prefers-reduced-motion: reduce)')
+  function update(){
+   let on=!media.matches
+   try{
+    const saved=localStorage.getItem('azat-motion')
+    if(saved!==null)on=saved==='on'
+   }catch{}
+   setEnabled(on)
+  }
+  update()
+  media.addEventListener('change',update)
+  return ()=>media.removeEventListener('change',update)
+ },[])
+ function toggle(){
+  try{localStorage.setItem('azat-motion',enabled?'off':'on')}catch{}
+  setEnabled(!enabled)
+ }
+ return [enabled,toggle]
+}
+
+export function Motion({enabled,items}){
  useEffect(()=>{
   const mark=document.querySelector('.wordmark')
-  const fit=()=>{mark.style.fontSize=(mark.clientWidth/mark.firstElementChild.getBoundingClientRect().width*parseFloat(getComputedStyle(mark).fontSize)*.99)+'px'}
+  if(!mark)return
+  const fit=()=>{
+   const width=mark.firstElementChild.getBoundingClientRect().width
+   if(width)mark.style.fontSize=mark.clientWidth/width*parseFloat(getComputedStyle(mark).fontSize)*.99+'px'
+  }
   const sizeObserver=new ResizeObserver(fit)
   sizeObserver.observe(mark)
   document.fonts.ready.then(()=>{if(mark.isConnected)fit()})
-  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return ()=>sizeObserver.disconnect()
-  const scroll=new Lenis({autoRaf:true,lerp:.076,smoothWheel:true,prevent:el=>el.matches('textarea,select')})
-  if(CSS.supports('animation-timeline: view()')&&CSS.supports('animation-range: entry 0% cover 20%')){
-   return ()=>{sizeObserver.disconnect();scroll.destroy()}
-  }
-  const observer=new IntersectionObserver(entries=>{
-   for(const entry of entries)if(entry.isIntersecting){
-    entry.target.classList.add('arrived')
-    observer.unobserve(entry.target)
-   }
-  },{rootMargin:'0px 0px -36px 0px'})
-  const targets=document.querySelectorAll('main section h2,main section .grid>a,article,.serviceText,.serviceArt,.lab .demo,.answer,.choice,details,.counts>div,.job,.directory>div')
-  for(const el of targets){
-   el.classList.add('enter')
-   observer.observe(el)
-  }
-  return ()=>{sizeObserver.disconnect();scroll.destroy();observer.disconnect();targets.forEach(el=>el.classList.remove('enter','arrived'))}
+  return ()=>sizeObserver.disconnect()
  },[])
+ useEffect(()=>{
+  if(!enabled)return
+  document.documentElement.classList.add('motion-on')
+  const scroll=new Lenis({autoRaf:true,lerp:.082,smoothWheel:true,prevent:el=>el.matches('textarea,select')})
+  return ()=>{
+   document.documentElement.classList.remove('motion-on')
+   scroll.destroy()
+  }
+ },[enabled])
+ useEffect(()=>{
+  if(!enabled)return
+  const observer=new IntersectionObserver(entries=>{
+   for(const {target,isIntersecting,boundingClientRect} of entries){
+    if(isIntersecting){
+     target.classList.remove('awaiting')
+     target.classList.add('arrived')
+    }else if(boundingClientRect.top>=window.innerHeight-44){
+     // The entrance translation can briefly push the element outside the observer.
+     if(target.getAnimations().some(a=>a.animationName==='appear'||a.animationName==='rise'))continue
+     target.classList.remove('arrived')
+     target.classList.add('awaiting')
+    }
+   }
+  },{rootMargin:'0px 0px -44px 0px'})
+  const targets=document.querySelectorAll('main h2,.grid>a,article,.serviceText,.serviceArt,.lab .demo,.explain,.answer,.choice,details,.counts>div,.job,.directory>div,.finalBanner>p,.finalBanner>.btn,section.split>div:last-child:not(.faq)')
+  for(const el of targets)observer.observe(el)
+  return ()=>observer.disconnect()
+ },[enabled,items])
  return null
 }
 const cards=[

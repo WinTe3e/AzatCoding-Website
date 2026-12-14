@@ -37,7 +37,7 @@ export function Playground(){
  <div className="play"><div hidden={tab!==0}><Queue/></div><div hidden={tab!==1}><Split/></div></div>
  <a className="btn" href="/contact?service=2">Обсудить свой сервис</a></section>
 }
-export function Footer({pages,Brand}){
+export function Footer({pages,Brand,motion,toggleMotion}){
  const [time,setTime]=useState('')
  useEffect(()=>{
   const clock=new Intl.DateTimeFormat('ru-RU',{timeZone:'Asia/Almaty',hour:'2-digit',minute:'2-digit'})
@@ -51,6 +51,6 @@ export function Footer({pages,Brand}){
  <div><b>Студия</b>{Object.entries(pages).map(([key,name])=><a href={'/'+key} key={key}>{name}</a>)}</div>
  <div><b>Услуги</b>{slugs.map(key=><a href={'/'+key} key={key}>{directions[key][0]}</a>)}</div>
  <div><b>Связаться</b><a href="/contact">Начать проект</a><span>Казахстан · {time}</span></div></div>
- <div className="footline"><span>© Azat Coding</span><button onClick={()=>window.scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})}>Наверх</button></div></div>
+ <div className="footline"><span>© Azat Coding</span><button aria-pressed={!!motion} onClick={toggleMotion}>{motion?"Анимации вкл":"Анимации выкл"}</button><button onClick={()=>window.scrollTo({top:0,behavior:motion?'smooth':'instant'})}>Наверх</button></div></div>
  <div aria-hidden className="wordmark"><span>azat coding</span></div></footer>
 }

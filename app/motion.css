@@ -41,40 +41,64 @@ html.lenis,html.lenis body{height:auto}
 
 
 .wordmark{height:9.1vw;overflow:hidden;text-align:center;font-size:18.7vw;font-weight:800;line-height:1.08;letter-spacing:-.085em;padding-right:.08em;white-space:nowrap;color:var(--dim)}
-@media(min-width:900px) and (min-height:680px) and (prefers-reduced-motion:no-preference){.service{position:sticky;top:6vh}}
-@media(prefers-reduced-motion:no-preference){
- .enter:not(.arrived):not(:focus-within){opacity:0}
- .enter.arrived{animation:appear .88s cubic-bezier(.2,.75,.25,1) backwards}
- .enter.arrived:focus-within{animation-duration:0s;animation-delay:0s!important}
- @keyframes appear{from{opacity:0;translate:0 42px}}
- @media(min-width:821px){
-  .grid>a.enter.arrived:nth-child(even),.serviceArt.enter.arrived,.directory>div.enter.arrived:nth-child(even){animation-delay:90ms}
+@media(min-width:900px) and (min-height:680px){
+ .motion-on .service{position:sticky;top:6vh}
+}
+@keyframes appear{
+ from{opacity:0;translate:0 clamp(36px,6vh,68px);scale:.98}
+ to{opacity:1;translate:0 0;scale:1}
+}
+@keyframes rise{
+ from{opacity:0;clip-path:inset(0 0 100%);translate:0 38px}
+ to{clip-path:inset(0)}
+}
+@keyframes orbitIn{from{opacity:0;scale:.72;rotate:-20deg}}
+@keyframes drift{to{translate:0 -2.5%}}
+@keyframes heroExit{to{translate:0 -12%;opacity:.3}}
+@keyframes unroll{from{scale:0 1}}
+@keyframes glint{from{background-position:0 0}to{background-position:21px 0}}
+@keyframes progress{from{scale:0 1}to{scale:1 1}}
+.motion-on .awaiting:not(:focus-within){opacity:0}
+.motion-on .arrived:focus-within{animation-duration:0s!important;animation-delay:0s!important}
+.motion-on .arrived{animation:appear .9s cubic-bezier(.16,.78,.22,1) backwards}
+.motion-on h2.arrived{animation-name:rise}
+.motion-on .intro :is(small,h1,p,.actions){animation:rise .92s cubic-bezier(.16,.8,.2,1) backwards}
+.motion-on .intro h1{animation-delay:.08s}
+.motion-on .intro p{animation-delay:.2s}
+.motion-on .intro .actions{animation-delay:.31s}
+.motion-on .intro i{animation:glint 2s linear infinite}
+.motion-on .art{animation:orbitIn 1.15s cubic-bezier(.16,.8,.25,1) backwards}
+.motion-on .art canvas{animation:drift 3.4s ease-in-out infinite alternate}
+.motion-on :is(details[open] p,.answer h3,.answer p,main h1){animation:show .4s ease-out}
+.motion-on :is(nav a,.choice,summary,.tabs button,.btn,.grid>a .cover){
+ transition:color .24s,background-color .24s,border-color .24s,translate .38s,scale .38s,box-shadow .38s;
+}
+.motion-on nav a{position:relative}
+.motion-on nav a:is(:hover,:focus-visible):after{
+ content:'';position:absolute;inset:auto 0 -5px;height:2px;background:var(--orange);
+ transform-origin:left;animation:unroll .4s cubic-bezier(.2,.7,.2,1)
+}
+.motion-on .btn:active{scale:.96}
+.motion-on .choice.arrived:nth-child(2),.motion-on details.arrived:nth-child(2){animation-delay:.07s}
+.motion-on .choice.arrived:nth-child(n+3),.motion-on details.arrived:nth-child(n+3){animation-delay:.14s}
+@media(min-width:821px){
+ .motion-on .grid>a.arrived:nth-child(even),.motion-on .serviceArt.arrived,.motion-on .directory>div.arrived:nth-child(even){animation-delay:.13s}
+}
+@supports (animation-timeline:scroll()){
+ .motion-on body:after{
+  content:'';position:fixed;inset:0 0 auto;height:2px;background:var(--orange);
+  transform-origin:left;pointer-events:none;z-index:10;
+  animation:progress auto linear both;animation-timeline:scroll(root)
  }
- @supports (animation-timeline:view()) and (animation-range:entry 0% cover 20%){
-  :is(main section h2,.grid>a,article,.serviceText,.serviceArt,.lab .demo,.answer,.choice,details,.counts>div,.job,.directory>div,.finalBanner>p,section.split>div:last-child:not(:has(details))):not(:focus-within){
-   animation:scrollIn auto cubic-bezier(.18,.62,.32,1) both;
-   animation-timeline:view();
-   animation-range:entry 0% cover min(32vh,29%);
-  }
-  @media(min-width:821px){
-   .grid>a:nth-child(even):not(:focus-within),.serviceArt:not(:focus-within){animation-range-end:cover 37vh}
-  }
-  @keyframes scrollIn{from{opacity:.06;transform:translateY(clamp(36px,7vh,80px)) scale(.978)}to{opacity:1;transform:none}}
-  .hero .intro{animation:heroExit auto linear both;animation-timeline:view();animation-range:exit 0% exit 100%}
-  @keyframes heroExit{to{translate:0 -10%;opacity:.25}}
- }
- .art{animation:appear .8s ease-out .12s backwards}
- details[open] p,.answer h3,.answer p,main h1{animation:show .4s ease-out}
- nav a,.choice,summary,.tabs button{transition:color .22s,background-color .22s,border-color .22s}
- @media(hover:hover){.btn:hover{translate:0 -2px}}
- .btn:active{translate:0 0;scale:.98}
- .intro h1,.intro p,.actions{animation:rise .78s cubic-bezier(.16,.8,.2,1) backwards}
- .intro p{animation-delay:.14s}.actions{animation-delay:.24s}
- @keyframes rise{from{opacity:0;clip-path:inset(0 0 100%);transform:translateY(35px)}to{clip-path:inset(0)}}
- .service:hover .wire{transform:translateY(-2%) scale(1.035)}
- .service:hover .products>div:nth-child(2){transform:translateY(-6cqw)}
- .service:hover .bars b:nth-child(odd){transform:scaleY(1.23)}
-
+ .motion-on .hero .intro{animation:heroExit auto linear both;animation-timeline:view();animation-range:exit 0% exit 100%}
+}
+@media(hover:hover){
+ .motion-on .btn:hover{translate:0 -3px}
+ .motion-on .grid>a:hover .cover{translate:0 -6px;scale:1.012;box-shadow:0 16px 36px #0002}
+ .motion-on .choice:hover{translate:5px 0}
+ .motion-on .service:hover .wire{transform:translateY(-2%) scale(1.035)}
+ .motion-on .service:hover .products>div:nth-child(2){transform:translateY(-6cqw)}
+ .motion-on .service:hover .bars b:nth-child(odd){transform:scaleY(1.23)}
 }
 @media(max-width:900px){.service{grid-template-columns:1fr;padding:12px;gap:12px}.serviceArt{min-height:0;aspect-ratio:1.65}.spec{padding-top:24px;font-size:14px}.finalBanner{margin-top:32px}.serviceText{padding:12px}.art{max-width:380px}}
 
@@ -82,10 +106,8 @@ html.lenis,html.lenis body{height:auto}
 .tide{position:absolute;inset:0;z-index:-1;overflow:hidden;pointer-events:none;background:radial-gradient(ellipse 65% 34% at 50% 110%,#ff530345,transparent)}
 .tide>div{position:absolute;bottom:-44%;left:-36%;width:107%;height:91%;border-radius:50%;transform:rotate(29deg);background:repeating-radial-gradient(ellipse closest-side,transparent 0 2.3%,#ff8b4880 2.42%,transparent 2.67%),radial-gradient(ellipse closest-side,#11070300 53%,#ff440033 77%,#ff73151c 95%,transparent);mask-image:radial-gradient(ellipse closest-side,transparent 44%,black 87%,transparent 100%);filter:drop-shadow(0 0 5px #ff6300)}
 .tide>div+div{left:32%;bottom:-37%;transform:rotate(-26deg);animation-delay:-4s}
-@media(prefers-reduced-motion:no-preference){
- .tide>div{animation:swell 8s ease-in-out infinite alternate}
+ .motion-on .tide>div{animation:swell 8s ease-in-out infinite alternate}
  @keyframes swell{to{translate:0 -9%;scale:1.08 .94}}
-}
 @media(max-width:760px){.tide>div{bottom:-25%;height:70%;width:148%;left:-80%}.tide>div+div{bottom:-22%;left:33%}}
 .studioFooter{display:block;padding:0;margin-top:64px;background:var(--surface);border-top:1px solid var(--line)}
 .directory{display:grid;grid-template-columns:1.5fr 1fr 1.2fr 1fr;gap:32px;padding:68px 0}
@@ -93,7 +115,7 @@ html.lenis,html.lenis body{height:auto}
 .directory b,.directory span,.footline{color:var(--quiet);font-size:14px}
 .directory b{margin-bottom:9px;font-weight:500}
 .directory p{font-size:16px;line-height:1.35}
-.footline{display:flex;align-items:center;justify-content:space-between;border-top:1px solid var(--line);padding:22px 0}
+.footline{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;border-top:1px solid var(--line);padding:22px 0}
 .footline button{font:inherit;border:0;background:none;cursor:pointer;color:var(--ink);padding:10px 0}
 .footline button:hover{color:var(--active)}
 .studioFooter .wordmark{height:.57em;line-height:1}
@@ -122,7 +144,7 @@ html.lenis,html.lenis body{height:auto}
 .counts b{font-family:Manrope,Arial,sans-serif;font-weight:780}
 @media(min-width:1000px){.directory>div+div{border-left:1px solid var(--rule);padding-left:2vw}}
 
-@media(prefers-reduced-motion:reduce){.mock{animation:none}}
+:root:not(.motion-on) .mock{animation:none}
 
 body:before{
  content:"";position:fixed;inset:0;pointer-events:none;z-index:5;
