@@ -160,3 +160,28 @@ body:before{
  .hero:before{background:radial-gradient(ellipse 65% 34% at 50% 74%,var(--wash),transparent)}
 
 }
+
+.decode>span{position:relative}
+.motion-on :is(.intro small,h1,h2.arrived) .decode>span{
+ --delay:calc(var(--index) * 36ms);
+ animation:decodeLetter .4s var(--delay) backwards;
+}
+.motion-on :is(.intro small,h1,h2.arrived) .decode>span>span{
+ position:absolute;inset:0;pointer-events:none;text-align:center;color:var(--orange);
+}
+.motion-on :is(.intro small,h1,h2.arrived) .decode>span>span:before{
+ content:"";display:block;width:100%;overflow:hidden;
+ animation:decodeCode .4s steps(1,end) var(--delay) backwards;
+}
+@keyframes decodeLetter{
+ from,85%{color:transparent}
+ to{color:inherit}
+}
+@keyframes decodeCode{
+ 0%{content:attr(data-code)}
+ 18%{content:'+'}
+ 36%{content:'1'}
+ 54%{content:'/'}
+ 72%{content:'#'}
+ 86%,100%{content:''}
+}

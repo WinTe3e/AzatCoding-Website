@@ -1,4 +1,5 @@
 'use client'
+import Decode from './Decode'
 import {useState} from 'react'
 export const needs=[
  ['Хочу получать заявки с сайта','Сайт для бизнеса','Покажем, как устроена ваша услуга, соберём примеры работ и свяжем форму с почтой или CRM. На встрече разберём путь одного клиента от первого вопроса до заказа.','Сайты'],
@@ -8,7 +9,7 @@ export const needs=[
 export function Needs(){
  const [n,set]=useState(0)
  const item=needs[n]
- return <section><h2>Что хотите <em>изменить?</em></h2><div className="split"><div>{needs.map(([name],i)=><button className="choice" key={name} aria-pressed={i===n} onClick={()=>set(i)}>{name}</button>)}</div>
+ return <section><h2>Что хотите <em><Decode>изменить?</Decode></em></h2><div className="split"><div>{needs.map(([name],i)=><button className="choice" key={name} aria-pressed={i===n} onClick={()=>set(i)}>{name}</button>)}</div>
  <div className="answer" aria-live="polite"><h3 key={item[1]}>{item[1]}</h3><p key={item[2]}>{item[2]}</p><a className="btn" href={'/contact?service='+n}>Обсудить задачу</a></div></div></section>
 }
 const journey=[
@@ -17,7 +18,7 @@ const journey=[
  ['Команда видит контекст','В закрытом кабинете обращение хранится вместе с контактами и описанием задачи. К первой встрече можно подготовить вопросы о конкретном рабочем процессе.']]
 export function Lab(){
  const [step,set]=useState(0)
- return <section className="lab"><small>Собственный проект · Azat Coding</small><h2>Как устроен <em>этот сайт</em></h2>
+ return <section className="lab"><small>Собственный проект · Azat Coding</small><h2>Как устроен <em><Decode>этот сайт</Decode></em></h2>
  <div className="split"><div className="explain"><div className="tabs">{['Выбор','Заявка','Кабинет'].map((a,i)=><button key={a} aria-pressed={step===i} onClick={()=>set(i)}>{a}</button>)}</div><div aria-live="polite"><h3>{journey[step][0]}</h3><p>{journey[step][1]}</p></div></div>
  <div className="demo"><div className="mock" key={step}><div className="demohead"><img src="/favicon.svg" width="32" alt=""/>Интерактивный пример</div>
  {step===0?<><h3>Что хотите изменить?</h3><div className="field">Команда теряет время в таблицах</div><button className="btn" onClick={()=>set(1)}>Обсудить задачу</button></>:step===1?<><h3>Заявка на веб-сервис</h3><div className="field">Алия · отдел продаж</div><p>Заявки из трёх филиалов собираем вручную. Хотим видеть их на одном экране.</p><button className="btn" onClick={()=>set(2)}>Показать в кабинете</button></>:<><h3>Новая заявка</h3><b>Алия · Веб-сервисы</b><p>Заявки из трёх филиалов собираем вручную. Хотим видеть их на одном экране.</p><button className="btn light" onClick={()=>set(0)}>Пройти ещё раз</button></>}</div></div></div></section>
@@ -27,4 +28,4 @@ const answers=[
  ['Можно начать без технического задания?','Да. Покажите, как сейчас принимаете заказ или ведёте учёт. Подойдёт пример переписки без личных данных, пустая таблица или короткое описание. Мы соберём требования и согласуем их с вами.'],
  ['Когда можно будет увидеть результат?','Сначала вы пройдёте основной сценарий в прототипе. Затем покажем визуальный дизайн и откроем тестовую версию. Даты этих встреч фиксируем в плане до старта.'],
  ['Что останется у нас после запуска?','Передадим согласованные макеты, исходный код и доступы. Покажем, как заменить контент и где смотреть заявки. Поддержку и дальнейшее развитие обсуждаем отдельно.']]
-export function FAQ(){return <section className="split"><h2>До начала <em>работы</em></h2><div className="faq">{answers.map(([q,a])=><details key={q}><summary>{q}</summary><p>{a}</p></details>)}</div></section>}
+export function FAQ(){return <section className="split"><h2>До начала <em><Decode>работы</Decode></em></h2><div className="faq">{answers.map(([q,a])=><details key={q}><summary>{q}</summary><p>{a}</p></details>)}</div></section>}

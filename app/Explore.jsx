@@ -1,4 +1,5 @@
 'use client'
+import Decode from './Decode'
 import {useState,useEffect} from 'react'
 
 export const directions = {
@@ -32,7 +33,7 @@ function Split(){
 }
 export function Playground(){
  const [tab,set]=useState(0)
- return <section><h1>Попробуйте <em>в деле</em></h1><p>Два интерактивных прототипа на тестовых данных. Изменения видны только вам и сбрасываются при перезагрузке.</p>
+ return <section><h1>Попробуйте <em><Decode>в деле</Decode></em></h1><p>Два интерактивных прототипа на тестовых данных. Изменения видны только вам и сбрасываются при перезагрузке.</p>
  <div className="tabs">{['Заявки в CRM','Распределение оплаты'].map((name,i)=><button key={name} aria-pressed={tab===i} onClick={()=>set(i)}>{name}</button>)}</div>
  <div className="play"><div hidden={tab!==0}><Queue/></div><div hidden={tab!==1}><Split/></div></div>
  <a className="btn" href="/contact?service=2">Обсудить свой сервис</a></section>

@@ -1,4 +1,5 @@
 'use client'
+import Decode from './Decode'
 import {useEffect,useState} from 'react'
 import {slugs} from './Explore'
 import Lenis from 'lenis'
@@ -85,7 +86,7 @@ function Illustration({index}){
  </div></div>
 }
 export function Services(){
- return <section className="services"><h2>Что мы <em>создаём</em></h2>
+ return <section className="services"><h2>Что мы <em><Decode>создаём</Decode></em></h2>
  {cards.map(([title,body,result,scope],index)=><div className="service" key={title}>
  <div className="serviceText"><h3>{title}</h3><p>{body}</p><a className="btn" href={'/'+slugs[index]}>Подробнее об услуге</a>
  <div className="spec"><div><span>Результат</span>{result}</div><div><span>Состав работ</span>{scope}</div></div></div>

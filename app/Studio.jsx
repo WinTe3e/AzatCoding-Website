@@ -1,4 +1,5 @@
 'use client'
+import Decode from './Decode'
 import {useEffect,useState} from 'react'
 import {Lab,Needs,FAQ,needs} from './Story'
 import {useMotion,Motion,Services,Banner} from './Motion'
@@ -20,20 +21,6 @@ const steps=[
 const demos=[
  {id:'tomiris',name:'Tomiris Education',category:'Образовательная платформа',brief:'Помочь ученику быстро вернуться к практике перед ЕНТ и увидеть, какие темы стоит повторить.',solution:'На главном экране собрали последний урок и прогресс. Для практики предусмотрели карточки и квизы, а для куратора — список учеников с результатами.',result:'Концепция личного кабинета с отдельными сценариями для ученика и куратора.'},
  {id:'zplit',name:'Zplit',category:'Финансовый сервис',brief:'Показать команде, как распределяется оплата за проект между участниками.',solution:'Объединили общую сумму, доли и статусы выплат на одном экране. При изменении доли пересчитываем суммы для всех участников.',result:'Демонстрационный интерфейс распределения выплат для команды и независимых специалистов.'}]
-function Decode({enabled}){
- const label='Студия веб-разработки'
- const [value,set]=useState(label)
- useEffect(()=>{
-  if(!enabled)return
-  let n=0
-  const timer=setInterval(()=>{
-   set([...label].map((c,i)=>i<n||c===' '?c:'01/#%AZ+'[Math.floor(Math.random()*8)]).join(''))
-   if(n++>=label.length)clearInterval(timer)
-  },38)
-  return ()=>clearInterval(timer)
- },[enabled])
- return <small aria-label={label}><i/> {enabled?value:label}</small>
-}
 function Cover({item}){
  if(item.image)return <img className="cover" src={'/api?image='+item.image} alt={item.name}/>
  const study=item.id==='tomiris'
@@ -97,18 +84,18 @@ export default function Studio({page}){
  const submit=label=><button className="btn" disabled={busy}>{busy?'Подождите…':label}</button>
  return <>
  <Motion enabled={motion} items={list}/><header><div className="wrap"><Brand/><nav className={open?'open':''}>{Object.entries(pages).map(([slug,title])=><a key={slug} aria-current={page===slug?'page':undefined} href={'/'+slug}>{title}</a>)}</nav><div className="tools"><button className="theme" aria-label="Сменить тему" title="Сменить тему" onClick={()=>{const root=document.documentElement;root.dataset.theme=root.dataset.theme==="light"?"dark":"light";try{localStorage.setItem("azat-theme",root.dataset.theme)}catch{}}}><span>☀</span><span>☾</span></button><Action/></div><button className="menu" aria-label="Меню" aria-expanded={open} onClick={()=>toggle(!open)}>{open?'×':'☰'}</button></div></header>
- {home&&<div className="hero"><div className="wrap"><div className="intro"><Decode enabled={motion}/><h1>Сайты и сервисы<br/><em>для бизнеса</em></h1>
+ {home&&<div className="hero"><div className="wrap"><div className="intro"><small><i/><Decode>Студия веб-разработки</Decode></small><h1>Сайты и сервисы<br/><em><Decode>для бизнеса</Decode></em></h1>
  <p>Помогаем компаниям принимать заказы онлайн, автоматизировать рутину и запускать новые продукты.</p>
  <div className="actions"><Action/><a className="btn light" href="/projects">Смотреть проекты</a></div></div><Wave enabled={motion}/></div></div>}
  <main className="wrap">
- {home&&<>{gallery(true)}<Services/><Needs/><section className="split"><h2>Проверьте <em>сами</em></h2><div><p>Проведите заявку через CRM или распределите бюджет между участниками проекта.</p><a className="btn light" href="/demo">Открыть демо</a></div></section><Lab/><section className="split"><div><h2>Что произойдёт <em>после заявки?</em></h2><a className="btn light" href="/process">Все этапы разработки</a></div><div><h3>Начнём с одного примера</h3><p>Допустим, покупатель пишет в WhatsApp, чтобы узнать, есть ли товар. Разберём, где хранится информация об остатках и как менеджер проверяет наличие.</p><h3>Определим первую версию</h3><p>Если достаточно показать наличие и передать заказ менеджеру, начнём с каталога. Оплату и доставку оценим отдельно, чтобы вы могли выбрать, что запускать сейчас.</p></div></section><FAQ/></>}
+ {home&&<>{gallery(true)}<Services/><Needs/><section className="split"><h2>Проверьте <em><Decode>сами</Decode></em></h2><div><p>Проведите заявку через CRM или распределите бюджет между участниками проекта.</p><a className="btn light" href="/demo">Открыть демо</a></div></section><Lab/><section className="split"><div><h2>Что произойдёт <em><Decode>после заявки?</Decode></em></h2><a className="btn light" href="/process">Все этапы разработки</a></div><div><h3>Начнём с одного примера</h3><p>Допустим, покупатель пишет в WhatsApp, чтобы узнать, есть ли товар. Разберём, где хранится информация об остатках и как менеджер проверяет наличие.</p><h3>Определим первую версию</h3><p>Если достаточно показать наличие и передать заказ менеджеру, начнём с каталога. Оплату и доставку оценим отдельно, чтобы вы могли выбрать, что запускать сейчас.</p></div></section><FAQ/></>}
  {page==='demo'&&<Playground/>}
  {Object.hasOwn(directions,page)&&<Detail slug={page}/>}
  {page==='projects'&&<>{gallery()}<Lab/></>}
  {page==='services'&&<><Services/><Needs/></>}
  {page==='process'&&<Lab/>}
  {page==='process'&&<section><h1>{pages[page]}</h1><Rows items={page==='process'?steps:services}/></section>}
- {page==='about'&&<section><h1>О студии</h1><div className="story"><h2>Мы — <em>Azat Coding</em></h2><p>Мы собрались в Казахстане, чтобы вместе проектировать и разрабатывать сайты для бизнеса. Начали с простой задачи — помочь человеку разобраться в услуге и отправить заявку прямо в привычный для компании WhatsApp.</p><h3>От одной страницы к целому сервису</h3><p>После заявки у команды начинается своя работа. Кто ответит клиенту? Где посмотреть статус заказа? Как понять, какие обращения приводят к продаже? Так в круг наших задач вошли CRM, дашборды и личные кабинеты.</p><h3>Как работаем сегодня</h3><p>Начинаем с разговора о вашем процессе. Дизайнер и разработчик вместе разбирают задачу, чтобы ещё до первого макета понять, какие данные и интеграции понадобятся.</p><a className="btn light" href="/process">Как работаем</a></div></section>}
+ {page==='about'&&<section><h1>О студии</h1><div className="story"><h2>Мы — <em><Decode>Azat Coding</Decode></em></h2><p>Мы собрались в Казахстане, чтобы вместе проектировать и разрабатывать сайты для бизнеса. Начали с простой задачи — помочь человеку разобраться в услуге и отправить заявку прямо в привычный для компании WhatsApp.</p><h3>От одной страницы к целому сервису</h3><p>После заявки у команды начинается своя работа. Кто ответит клиенту? Где посмотреть статус заказа? Как понять, какие обращения приводят к продаже? Так в круг наших задач вошли CRM, дашборды и личные кабинеты.</p><h3>Как работаем сегодня</h3><p>Начинаем с разговора о вашем процессе. Дизайнер и разработчик вместе разбирают задачу, чтобы ещё до первого макета понять, какие данные и интеграции понадобятся.</p><a className="btn light" href="/process">Как работаем</a></div></section>}
  {page==='process'&&<FAQ/>}
  {chosen&&<section><a href="/projects">Все проекты</a><h1>{chosen.name}</h1><p>{chosen.category}{!chosen.image?' · Концепт':''}</p><Cover item={chosen}/><Rows items={[[ 'Задача',chosen.brief],['Решение',chosen.solution],['Результат',chosen.result]]}/></section>}
  {page==='contact'&&<section className="grid"><div><h1>{done?'Заявка принята':'Обсудим проект'}</h1><p>{done?'Свяжемся с вами по указанному контакту.':'Расскажите, что хотите создать. Мы уточним детали и подготовим оценку сроков и стоимости.'}</p></div>
