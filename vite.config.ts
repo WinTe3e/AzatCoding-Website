@@ -43,7 +43,8 @@ export default defineConfig(async () => {
         inspectorPort: false,
         config: {
           main: "./worker/index.ts",
-          d1_databases:[{binding:"DB",database_name:"local",database_id:"00000000-0000-4000-8000-000000000000"}], r2_buckets:[{binding:"BUCKET",bucket_name:"local"}],
+          d1_databases: [{ binding: "DB" }],
+          kv_namespaces: [{ binding: "IMAGES" }],
           compatibility_flags: ["nodejs_compat"],
         },
       }),
