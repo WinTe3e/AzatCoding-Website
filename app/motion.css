@@ -162,14 +162,14 @@ body:before{
 }
 
 .decode>span{position:relative}
-.motion-on :is(.intro small,h1,h2.arrived) .decode>span{
+:is(.boot,.motion-on .intro small,.motion-on h1,.motion-on h2.arrived) .decode>span{
  --delay:calc(var(--index) * 36ms);
  animation:decodeLetter .4s var(--delay) backwards;
 }
-.motion-on :is(.intro small,h1,h2.arrived) .decode>span>span{
+:is(.boot,.motion-on .intro small,.motion-on h1,.motion-on h2.arrived) .decode>span>span{
  position:absolute;inset:0;pointer-events:none;text-align:center;color:var(--orange);
 }
-.motion-on :is(.intro small,h1,h2.arrived) .decode>span>span:before{
+:is(.boot,.motion-on .intro small,.motion-on h1,.motion-on h2.arrived) .decode>span>span:before{
  content:"";display:block;width:100%;overflow:hidden;
  animation:decodeCode .4s steps(1,end) var(--delay) backwards;
 }
@@ -184,4 +184,60 @@ body:before{
  54%{content:'/'}
  72%{content:'#'}
  86%,100%{content:''}
+}
+
+.intro-active{overflow:hidden;scrollbar-gutter:stable}
+.boot{display:none}
+:root[data-intro] .boot{
+ position:fixed;inset:0;z-index:100;display:grid;place-items:center;
+ overflow:hidden;touch-action:none;cursor:pointer;
+ background:var(--paper);color:var(--ink);
+ animation:bootExit 2s ease-in-out forwards;
+}
+.boot-field{
+ position:absolute;inset:0;pointer-events:none;
+ mask-image:radial-gradient(ellipse 55% 32% at center,transparent 52%,black 100%);
+}
+.boot-field span{
+ position:absolute;translate:-50% -50%;color:var(--quiet);
+ font:500 clamp(11px,1vw,16px)/1 monospace;
+}
+.boot-field span:nth-child(3n){color:var(--orange)}
+.boot-field span:before{
+ content:'01';animation:cipher .96s steps(1,end) infinite;
+ animation-delay:inherit;
+}
+.boot-field span:nth-child(even):before{animation-direction:reverse}
+.boot-field span:nth-child(5n):before{animation-duration:.68s}
+.boot-title{
+ position:relative;width:min(74vw,560px);text-align:center;
+ font:800 min(10vw,76px)/1.2 Manrope,Arial,sans-serif;letter-spacing:-.07em;
+}
+.boot-title>.decode{white-space:nowrap}
+.boot .boot-title .decode>span{--delay:calc(90ms + var(--index) * 62ms)}
+.boot-meter{height:2px;background:var(--line);margin:clamp(14px,2vw,24px) 0 14px}
+.boot-meter:after{
+ content:'';display:block;height:100%;background:var(--orange);
+ transform-origin:left;animation:progress 1.55s cubic-bezier(.45,0,.2,1) both;
+}
+.boot-label{
+ display:flex;align-items:center;justify-content:space-between;
+ color:var(--orange);font:600 13px/1 monospace;letter-spacing:.18em;
+}
+@keyframes bootExit{
+ 0%,80%{opacity:1;visibility:visible}
+ 100%{opacity:0;visibility:hidden}
+}
+@keyframes cipher{
+ 0%{content:'01';opacity:.24}
+ 15%{content:'#';opacity:.8}
+ 30%{content:'AZ';opacity:.5}
+ 45%{content:'//';opacity:.27}
+ 60%{content:'+';opacity:.65}
+ 75%{content:'10';opacity:.32}
+ 90%{content:'>';opacity:.56}
+}
+@media(max-width:600px){
+ .boot-field span:nth-child(even){display:none}
+ .boot-field{mask-image:radial-gradient(ellipse 76% 26% at center,transparent 54%,black 100%)}
 }

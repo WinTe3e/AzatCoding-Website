@@ -8,7 +8,34 @@ export function useMotion(){
  useEffect(()=>{
   let on=true
   try{on=localStorage.getItem('azat-motion')!=='off'}catch{}
-  setEnabled(on)
+  const root=document.documentElement
+  const intro=root.dataset.intro&&document.querySelector('.boot')
+  if(!intro||getComputedStyle(intro).visibility==='hidden'){
+   delete root.dataset.intro
+   setEnabled(on)
+   return
+  }
+  root.classList.add('intro-active')
+  function finish(){
+   delete root.dataset.intro
+   setEnabled(on)
+   cleanup()
+  }
+  function cleanup(){
+   root.classList.remove('intro-active')
+   clearTimeout(timer)
+   intro.removeEventListener('animationend',ended)
+   intro.removeEventListener('click',finish)
+   window.removeEventListener('keydown',finish)
+  }
+  function ended(event){
+   if(event.target===intro)finish()
+  }
+  const timer=setTimeout(finish,2200)
+  intro.addEventListener('animationend',ended)
+  intro.addEventListener('click',finish)
+  window.addEventListener('keydown',finish)
+  return cleanup
  },[])
  function toggle(){
   try{localStorage.setItem('azat-motion',enabled?'off':'on')}catch{}
