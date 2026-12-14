@@ -4,8 +4,8 @@ html.lenis,html.lenis body{height:auto}
 .answer{position:relative;isolation:isolate}
 .answer:before{z-index:-1;opacity:.12;color:var(--ink);background-size:16px 16px;mask-image:radial-gradient(ellipse at top right,black,transparent 60%);border-radius:inherit}
 .art:before{background-size:16px 16px;z-index:-1;opacity:.19;color:var(--orange)}
-.hero canvas{touch-action:pan-y pinch-zoom;cursor:grab}
-.hero canvas:active{cursor:grabbing}
+
+
 .services{isolation:isolate}
 .service{position:relative;background:var(--surface);display:grid;grid-template-columns:1fr 1.06fr;padding:22px;border:1px solid var(--line);border-radius:24px;gap:32px;margin-top:20px;box-shadow:0 -8px 30px #00000008}
 .serviceText{padding:14px;display:flex;flex-direction:column;align-items:start}
@@ -65,7 +65,7 @@ html.lenis,html.lenis body{height:auto}
  }
  .art{animation:appear .8s ease-out .12s backwards}
  details[open] p,.answer h3,.answer p,main h1{animation:show .4s ease-out}
- nav a,.choice,summary,.tabs button,.modes button{transition:color .22s,background-color .22s,border-color .22s}
+ nav a,.choice,summary,.tabs button{transition:color .22s,background-color .22s,border-color .22s}
  @media(hover:hover){.btn:hover{translate:0 -2px}}
  .btn:active{translate:0 0;scale:.98}
  .intro h1,.intro p,.actions{animation:rise .78s cubic-bezier(.16,.8,.2,1) backwards}
@@ -76,7 +76,7 @@ html.lenis,html.lenis body{height:auto}
  .service:hover .bars b:nth-child(odd){transform:scaleY(1.23)}
 
 }
-@media(max-width:900px){.service{grid-template-columns:1fr;padding:12px;gap:12px}.serviceArt{min-height:0;aspect-ratio:1.65}.spec{padding-top:24px;font-size:14px}.finalBanner{margin-top:32px}.serviceText{padding:12px}.hero canvas{touch-action:pan-y pinch-zoom}.art{max-width:380px}}
+@media(max-width:900px){.service{grid-template-columns:1fr;padding:12px;gap:12px}.serviceArt{min-height:0;aspect-ratio:1.65}.spec{padding-top:24px;font-size:14px}.finalBanner{margin-top:32px}.serviceText{padding:12px}.art{max-width:380px}}
 
 .wordmark span{display:inline-block;width:max-content;padding-right:.085em}.wordmark{height:.53em;overflow-wrap:normal;padding:0}
 .tide{position:absolute;inset:0;z-index:-1;overflow:hidden;pointer-events:none;background:radial-gradient(ellipse 65% 34% at 50% 110%,#ff530345,transparent)}
@@ -136,5 +136,5 @@ body:before{
 .art:before{opacity:.33;background-size:18px 18px}
 @media(max-width:820px){
  .hero:before{background:radial-gradient(ellipse 65% 34% at 50% 74%,var(--wash),transparent)}
- .modes button{padding-inline:clamp(6px,2.3vw,14px)}
+
 }
