@@ -1,4 +1,5 @@
 'use client'
+import {ChevronDownIcon,CodeXmlIcon,Flower2Icon,MenuIcon,MoonIcon,SquareSplitVerticalIcon,SunIcon,XIcon} from 'lucide-react'
 import Decode from './Decode'
 import {useEffect,useState} from 'react'
 import {Lab,Needs,FAQ,needs} from './Story'
@@ -25,7 +26,7 @@ function Cover({item}){
  if(item.image)return <img className="cover" src={'/api?image='+item.image} alt={item.name}/>
  const study=item.id==='tomiris'
  return <div className={'cover '+item.id} aria-hidden><div className="screen">
- <strong>{study?'✽ Tomiris':'◩ Zplit'}</strong><hr/>
+ <strong>{study?<Flower2Icon aria-hidden="true"/>:<SquareSplitVerticalIcon aria-hidden="true"/>}{study?'Tomiris':'Zplit'}</strong><hr/>
  <b>{study?'Продолжить практику':'Баланс проекта'}</b>
  <div className="panel">{study?'История Казахстана':'1 280 000 ₸'}<div className="bar"/></div>
  {study?'Мои предметы':'Участники'}<div className="chips"><span>{study?'Математика':'Дизайн'}</span><span>{study?'География':'Разработка'}</span></div>
@@ -83,8 +84,23 @@ export default function Studio({page}){
  },[])
  const submit=label=><button className="btn" disabled={busy}>{busy?'Подождите…':label}</button>
  return <>
- <Motion enabled={motion} items={list}/><header><div className="wrap"><Brand/><nav className={open?'open':''}>{Object.entries(pages).map(([slug,title])=><a key={slug} aria-current={page===slug?'page':undefined} href={'/'+slug}>{title}</a>)}</nav><div className="tools"><button className="theme" aria-label="Сменить тему" title="Сменить тему" onClick={()=>{const root=document.documentElement;root.dataset.theme=root.dataset.theme==="light"?"dark":"light";try{localStorage.setItem("azat-theme",root.dataset.theme)}catch{}}}><span>☀</span><span>☾</span></button><Action/></div><button className="menu" aria-label="Меню" aria-expanded={open} onClick={()=>toggle(!open)}>{open?'×':'☰'}</button></div></header>
- {home&&<div className="hero"><div className="wrap"><div className="intro"><small><i/><Decode>Студия веб-разработки</Decode></small><h1>Сайты и сервисы<br/><em><Decode>для бизнеса</Decode></em></h1>
+ <Motion enabled={motion} items={list}/>
+ <header onKeyDown={event=>{
+  if(open&&event.key==='Escape'){
+   toggle(false)
+   event.currentTarget.querySelector('.menu').focus()
+  }
+ }}>
+  <div className="wrap">
+   <Brand/>
+   <button className="menu" aria-label="Меню" aria-expanded={open} aria-controls="site-nav" onClick={()=>toggle(!open)}>{open?<XIcon size={28} aria-hidden="true"/>:<MenuIcon size={28} aria-hidden="true"/>}</button>
+   <div id="site-nav" className={open?'navigation open':'navigation'} data-lenis-prevent="">
+     <nav>{Object.entries(pages).map(([slug,title])=><a key={slug} aria-current={page===slug?'page':undefined} href={'/'+slug}>{title}</a>)}</nav>
+     <div className="tools"><button className="theme" aria-label="Сменить тему" title="Сменить тему" onClick={()=>{const root=document.documentElement;root.dataset.theme=root.dataset.theme==="light"?"dark":"light";try{localStorage.setItem("azat-theme",root.dataset.theme)}catch{}}}><SunIcon aria-hidden="true" size={20}/><MoonIcon aria-hidden="true" size={20}/></button><Action/></div>
+   </div>
+  </div>
+ </header>
+ {home&&<div className="hero"><div className="wrap"><div className="intro"><small><CodeXmlIcon aria-hidden="true" size={21}/><Decode>Студия веб-разработки</Decode></small><h1>Сайты и сервисы<br/><em><Decode>для бизнеса</Decode></em></h1>
  <p>Помогаем компаниям принимать заказы онлайн, автоматизировать рутину и запускать новые продукты.</p>
  <div className="actions"><Action/><a className="btn light" href="/projects">Смотреть проекты</a></div></div><Wave enabled={motion}/></div></div>}
  <main className="wrap">
@@ -102,7 +118,7 @@ export default function Studio({page}){
  {done?<div><a className="btn light" href="/">На главную</a></div>:<form onSubmit={send}><input type="hidden" name="kind" value="lead"/>
  <label>Ваше имя<input name="name" required maxLength={100}/></label>
  <label>Телефон, Telegram или почта<input name="contact" placeholder="@username" required minLength={3} maxLength={160}/></label>
- <label>Что нужно сделать?<select name="category" value={service} onChange={e=>selectService(e.target.value)}>{services.map(([s])=><option key={s}>{s}</option>)}<option>Нужна консультация</option></select></label>
+ <label>Что нужно сделать?<span className="select-field"><select name="category" value={service} onChange={e=>selectService(e.target.value)}>{services.map(([s])=><option key={s}>{s}</option>)}<option>Нужна консультация</option></select><ChevronDownIcon aria-hidden="true" size={19}/></span></label>
  <label>О проекте<textarea required name="brief" maxLength={4000} placeholder="Задача, желаемые сроки и бюджет"/></label>
  <label><input required type="checkbox"/> Согласен на обработку данных для ответа на заявку</label>{submit('Отправить заявку')}</form>}</section>}
  {page==='admin'&&<section><h2>Кабинет студии</h2>{!leads?<form onSubmit={send}><input type="hidden" name="kind" value="login"/><label>Ключ доступа<input name="key" required type="password"/></label>{submit('Войти')}</form>:<>

@@ -1,4 +1,5 @@
 'use client'
+import {HeadphonesIcon,MousePointer2Icon,ShirtIcon,WatchIcon} from 'lucide-react'
 import Decode from './Decode'
 import {useEffect,useState} from 'react'
 import {slugs} from './Explore'
@@ -71,9 +72,9 @@ function Illustration({index}){
  <div className="wire">
  <div className="windowTop"><b/><b/><b/></div>
  {index===0&&<><div className="headline"/><div className="headline short"/><div className="pill"/><div className="tiles"><div/><div/></div></>}
- {index===1&&<div className="tiles products">{['✦','✿','✳'].map(symbol=><div key={symbol}>{symbol}<div className="pill"/></div>)}</div>}
+ {index===1&&<div className="tiles products">{[ShirtIcon,WatchIcon,HeadphonesIcon].map((Icon,i)=><div key={i}><Icon size="1em" strokeWidth={1.5}/><div className="pill"/></div>)}</div>}
  {index===2&&<div className="bars">{[20,45,30,55,46,72,58,92,78,100].map((height,i)=><b key={i} style={{height:height+'%'}}/>)}</div>}
- {index===3&&<div className="typebox">Aa<b>✦</b></div>}
+ {index===3&&<div className="typebox">Aa<MousePointer2Icon size="1em" fill="currentColor"/></div>}
  </div></div>
 }
 export function Services(){

@@ -24,6 +24,7 @@ html.lenis,html.lenis body{height:auto}
 .tiles{display:flex;gap:3cqw;margin:5cqw -8cqw}
 .tiles>div,.typebox{flex:1;border:1px dashed white;border-radius:2cqw;background:#fff2;text-align:center;min-height:17cqw;backdrop-filter:blur(8px)}
 .products>div{font-size:13cqw;padding:2cqw 0;transition:transform .6s}
+.products svg{display:block;margin:auto}
 .products .pill{width:55%;height:2cqw}
 .products>div:nth-child(2){transform:translateY(-3cqw);background:#fff4}
 .scene1{background:linear-gradient(22deg,#542115,#ff5c00,#ffbf89)}
@@ -32,7 +33,7 @@ html.lenis,html.lenis body{height:auto}
 .bars{height:32cqw;display:flex;gap:2cqw;align-items:end;border-bottom:1px solid #fff9;margin:4cqw auto}
 .bars b{flex:1;background:linear-gradient(#fff9,#fff1);border:1px solid #fffa;border-radius:.8cqw .8cqw 0 0;transform-origin:bottom;transition:transform .65s}
 .typebox{margin:4cqw auto;width:85%;font-size:21cqw;font-weight:700;letter-spacing:-.08em;position:relative}
-.typebox b{position:absolute;font-size:11cqw;right:-5cqw;bottom:-5cqw;color:#ffe0bf}
+.typebox svg{position:absolute;font-size:11cqw;right:-5cqw;bottom:-5cqw;color:#ffe0bf}
 .finalBanner{isolation:isolate;background:#080808;color:#fff;position:relative;overflow:hidden;display:flex;flex-direction:column;align-items:center;text-align:center;border-radius:24px;margin:68px 0 32px;min-height:clamp(520px,47vw,760px);padding:60px 16px 42px}
 .finalBanner:before{mask-image:radial-gradient(ellipse 72% 60% at 50% 68%,#fffb,transparent);opacity:.42;background-size:10px 10px;z-index:-2}
 .finalBanner h2{font-size:clamp(42px,5.7vw,98px);margin-bottom:24px}
@@ -56,7 +57,7 @@ html.lenis,html.lenis body{height:auto}
 @keyframes drift{to{translate:0 -2.5%}}
 @keyframes heroExit{to{translate:0 -12%;opacity:.3}}
 @keyframes unroll{from{scale:0 1}}
-@keyframes glint{from{background-position:0 0}to{background-position:21px 0}}
+@keyframes glint{50%{scale:1.12;opacity:.72}}
 @keyframes progress{from{scale:0 1}to{scale:1 1}}
 .motion-on .awaiting:not(:focus-within){opacity:0}
 .motion-on .arrived:focus-within{animation-duration:0s!important;animation-delay:0s!important}
@@ -66,7 +67,7 @@ html.lenis,html.lenis body{height:auto}
 .motion-on .intro h1{animation-delay:.08s}
 .motion-on .intro p{animation-delay:.2s}
 .motion-on .intro .actions{animation-delay:.31s}
-.motion-on .intro i{animation:glint 2s linear infinite}
+.motion-on .intro small svg{animation:glint 2s ease-in-out infinite}
 .motion-on .art{animation:orbitIn 1.15s cubic-bezier(.16,.8,.25,1) backwards}
 .motion-on .art canvas{animation:drift 3.4s ease-in-out infinite alternate}
 .motion-on :is(details[open] p,.answer h3,.answer p,main h1){animation:show .4s ease-out}
@@ -129,7 +130,25 @@ html.lenis,html.lenis body{height:auto}
 .play input[type=range]{width:100%;padding:0;cursor:grab}
 @media(max-width:1050px){nav{gap:12px;font-size:13px}header .brand{font-size:18px}header .btn{padding:0 13px;font-size:13px}}
 @media(max-width:850px){.directory{grid-template-columns:1fr 1fr;font-size:14px;gap:30px 12px;padding:40px 0}.job{flex-wrap:wrap}.job b{flex-basis:100%}.job button{min-width:0;padding:0 12px;height:40px;font-size:14px}.job span{flex:1}.counts{gap:8px}.directory .brand{width:auto}}
-@media(max-width:365px){header .brand{font-size:0}}
+@media(max-width:820px){
+ header .brand{font-size:21px;gap:9px}
+ header .brand img{width:36px}
+ .menu,.tools .theme{
+  display:grid;place-items:center;width:48px;height:48px;padding:0;
+  color:var(--ink);border:1px solid var(--line);border-radius:50%;background:var(--surface);cursor:pointer;
+ }
+ .navigation{display:none}
+ .navigation.open{
+  display:block;position:absolute;top:100%;left:0;right:0;max-height:calc(100dvh - 80px);
+  overflow-y:auto;overscroll-behavior:contain;padding:0 7% 24px;
+  background:var(--paper);border-bottom:1px solid var(--line);box-shadow:0 16px 28px #0002;
+ }
+ .motion-on .navigation.open{animation:show .25s ease-out}
+ .navigation nav{display:grid;gap:0;font-size:20px}
+ .navigation nav a{display:flex;align-items:center;min-height:54px;border-bottom:1px solid var(--line)}
+ .navigation .tools{margin-top:22px;gap:14px}
+ .navigation .btn{flex:1;height:48px;font-size:16px}
+}
 :root{--rule:color-mix(in srgb,var(--ink) 24%,transparent)}
 .hero h1{font-weight:760;letter-spacing:-.072em}
 .heading h2,.services h2,.service h3{font-weight:750}

@@ -1,4 +1,5 @@
 'use client'
+import {MinusIcon,PlusIcon} from 'lucide-react'
 import Decode from './Decode'
 import {useState} from 'react'
 export const needs=[
@@ -28,4 +29,4 @@ const answers=[
  ['Можно начать без технического задания?','Да. Покажите, как сейчас принимаете заказ или ведёте учёт. Подойдёт пример переписки без личных данных, пустая таблица или короткое описание. Мы соберём требования и согласуем их с вами.'],
  ['Когда можно будет увидеть результат?','Сначала вы пройдёте основной сценарий в прототипе. Затем покажем визуальный дизайн и откроем тестовую версию. Даты этих встреч фиксируем в плане до старта.'],
  ['Что останется у нас после запуска?','Передадим согласованные макеты, исходный код и доступы. Покажем, как заменить контент и где смотреть заявки. Поддержку и дальнейшее развитие обсуждаем отдельно.']]
-export function FAQ(){return <section className="split"><h2>До начала <em><Decode>работы</Decode></em></h2><div className="faq">{answers.map(([q,a])=><details key={q}><summary>{q}</summary><p>{a}</p></details>)}</div></section>}
+export function FAQ(){return <section className="split"><h2>До начала <em><Decode>работы</Decode></em></h2><div className="faq">{answers.map(([q,a])=><details key={q}><summary>{q}<PlusIcon aria-hidden="true" size={21}/><MinusIcon aria-hidden="true" size={21}/></summary><p>{a}</p></details>)}</div></section>}
