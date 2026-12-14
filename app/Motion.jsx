@@ -10,14 +10,17 @@ export function Motion(){
   sizeObserver.observe(mark)
   document.fonts.ready.then(()=>{if(mark.isConnected)fit()})
   if(matchMedia('(prefers-reduced-motion: reduce)').matches)return ()=>sizeObserver.disconnect()
-  const scroll=new Lenis({autoRaf:true,lerp:.095,smoothWheel:true,prevent:el=>el.matches('textarea,select')})
+  const scroll=new Lenis({autoRaf:true,lerp:.076,smoothWheel:true,prevent:el=>el.matches('textarea,select')})
+  if(CSS.supports('animation-timeline: view()')&&CSS.supports('animation-range: entry 0% cover 20%')){
+   return ()=>{sizeObserver.disconnect();scroll.destroy()}
+  }
   const observer=new IntersectionObserver(entries=>{
    for(const entry of entries)if(entry.isIntersecting){
     entry.target.classList.add('arrived')
     observer.unobserve(entry.target)
    }
-  },{rootMargin:'0px 0px 24px 0px'})
-  const targets=document.querySelectorAll('main section h2,main section .grid>a,article,.serviceText,.serviceArt,.lab .demo,.choice,details,.counts>div,.job,.directory>div')
+  },{rootMargin:'0px 0px -36px 0px'})
+  const targets=document.querySelectorAll('main section h2,main section .grid>a,article,.serviceText,.serviceArt,.lab .demo,.answer,.choice,details,.counts>div,.job,.directory>div')
   for(const el of targets){
    el.classList.add('enter')
    observer.observe(el)
