@@ -6,18 +6,9 @@ import Lenis from 'lenis'
 export function useMotion(){
  const [enabled,setEnabled]=useState(null)
  useEffect(()=>{
-  const media=matchMedia('(prefers-reduced-motion: reduce)')
-  function update(){
-   let on=!media.matches
-   try{
-    const saved=localStorage.getItem('azat-motion')
-    if(saved!==null)on=saved==='on'
-   }catch{}
-   setEnabled(on)
-  }
-  update()
-  media.addEventListener('change',update)
-  return ()=>media.removeEventListener('change',update)
+  let on=true
+  try{on=localStorage.getItem('azat-motion')!=='off'}catch{}
+  setEnabled(on)
  },[])
  function toggle(){
   try{localStorage.setItem('azat-motion',enabled?'off':'on')}catch{}
