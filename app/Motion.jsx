@@ -3,7 +3,6 @@ import {HeadphonesIcon,MousePointer2Icon,ShirtIcon,WatchIcon} from 'lucide-react
 import Decode from './Decode'
 import {useEffect,useState} from 'react'
 import {slugs} from './Explore'
-import Lenis from 'lenis'
 export function useMotion(){
  const [enabled,setEnabled]=useState(null)
  useEffect(()=>{
@@ -34,10 +33,14 @@ export function Motion({enabled,items}){
  useEffect(()=>{
   if(!enabled)return
   document.documentElement.classList.add('motion-on')
-  const scroll=new Lenis({autoRaf:true,lerp:.082,smoothWheel:true,prevent:el=>el.matches('textarea,select')})
+  let scroll,active=true
+  if(matchMedia('(pointer:fine)').matches)import('lenis').then(({default:Lenis})=>{
+   if(active)scroll=new Lenis({autoRaf:true,lerp:.082,smoothWheel:true,prevent:el=>el.matches('textarea,select')})
+  }).catch(()=>{}) // Native scrolling remains available offline.
   return ()=>{
    document.documentElement.classList.remove('motion-on')
-   scroll.destroy()
+   active=false
+   scroll?.destroy()
   }
  },[enabled])
  useEffect(()=>{

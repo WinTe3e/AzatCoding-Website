@@ -35,7 +35,6 @@ a:hover,nav [aria-current],.choice[aria-pressed=true],.choice:hover,summary:hove
 .tabs button[aria-pressed=true]{background:var(--wash);color:var(--active)}
 .demo{background:linear-gradient(135deg,#ffe6cb,#ffa368 57%,#ff6716);border-radius:30px}
 .mock{background:var(--paper);box-shadow:0 14px 42px #81310030}
-.screen{color:#161618;color-scheme:light}
 input:not([type=checkbox]),textarea,select{background-color:var(--surface);border-color:var(--line);accent-color:var(--orange)}
 .select-field{position:relative;display:block}.select-field svg{pointer-events:none;position:absolute;right:16px;top:50%;translate:0 -50%;color:var(--quiet)}
 :focus-visible{outline:2px solid var(--active);outline-offset:3px}

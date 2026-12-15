@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {globSync,readFileSync,writeFileSync} from 'node:fs'
 import {Miniflare} from 'miniflare'
 
-// Serve the public homepage as a static asset. Projects load from /api in the browser.
+// Only public shells are rendered here. Projects and admin data load in the browser.
 const root='dist/server'
 const config=JSON.parse(readFileSync(root+'/wrangler.json','utf8'))
 const files=['index.js',...globSync('**/*.js',{cwd:root}).filter(path=>path!=='index.js')]
@@ -12,12 +12,15 @@ const worker=new Miniflare({
  cf:false
 })
 try{
- const response=await worker.dispatchFetch('https://example.org/')
- assert.equal(response.status,200)
- const html=await response.text()
- assert.match(html,/<h1[ >]/)
- assert.match(html,/<\/html>/)
- writeFileSync('dist/client/index.html',html)
+ for(const page of ['','projects','services','process','about','contact','demo','websites','commerce','systems','design','admin']){
+  const response=await worker.dispatchFetch('https://example.org/'+page)
+  assert.equal(response.status,200)
+  const html=await response.text()
+  assert.match(html,/<main[ >]/)
+  assert.match(html,/<\/html>/)
+  if(!page||page==='projects')assert.match(html,/class="skeleton grid"/)
+  writeFileSync('dist/client/'+(page||'index')+'.html',html)
+ }
 }finally{
  await worker.dispose()
 }

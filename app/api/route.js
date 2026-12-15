@@ -21,11 +21,22 @@ export async function GET(req){
   if(!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(key))return new Response(null,{status:404})
   const {value:file,metadata}=await env.IMAGES.getWithMetadata(key,'stream')
   if(!file)return new Response(null,{status:404})
-  return new Response(file,{headers:{'Content-Type':metadata.contentType,'X-Content-Type-Options':'nosniff'}})
+  return new Response(file,{headers:{'Content-Type':metadata.contentType,'X-Content-Type-Options':'nosniff','Cache-Control':'private, max-age=86400, immutable'}})
  }
  const leads=q.has('leads')
  if(leads&&!admin(req))return reply({},403)
  const db=await database()
+ if(!leads&&q.has('project')){
+  const row=await db.prepare("SELECT * FROM entries WHERE kind='project' AND id=?").bind(q.get('project')).first()
+  return reply(row?[{...JSON.parse(row.data),id:row.id,date:row.created}]:[])
+ }
+ if(!leads&&(q.has('featured')||q.has('cards'))){
+  const rows=await db.prepare("SELECT id,data FROM entries WHERE kind='project' ORDER BY created DESC LIMIT ?").bind(q.has('featured')?2:-1).all()
+  return reply(rows.results.map(row=>{
+   const {name,category,brief,image,crop}=JSON.parse(row.data)
+   return {id:row.id,name,category,brief,image,crop}
+  }))
+ }
  const rows=await db.prepare('SELECT * FROM entries WHERE kind=? ORDER BY created DESC').bind(leads?'lead':'project').all()
  return reply(rows.results.map(row=>({...JSON.parse(row.data),id:row.id,date:row.created})))
 }
