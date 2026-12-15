@@ -44,8 +44,9 @@ function send(fields,admin=true){
 const project={kind:'project',category:'web',name:'a',brief:'b',solution:'c',result:'d',image:new File(['sample'],'a.png',{type:'image/png'})}
 assert.equal((await send(project,false)).status,403)
 const {id}=await (await send(project)).json()
-assert.equal((await (await GET(new Request(url))).json())[0].image,id)
-const image=new Request(url+'?image='+id)
+const [saved]=await (await GET(new Request(url))).json()
+assert.equal(saved.id,id)
+const image=new Request(url+'?image='+saved.image)
 const response=await GET(image)
 assert.equal(response.headers.get('Content-Type'),'image/png')
 assert.equal(await response.text(),'sample')
