@@ -33,27 +33,58 @@ export async function POST(req){
  const f=await req.formData()
  const kind=f.get('kind')
  if(kind!=='lead'&&!admin(req))return reply({},403)
- if(!['lead','project','delete'].includes(kind))return reply({},400)
+ if(!['lead','project','photos','delete'].includes(kind))return reply({},400)
  const db=await database()
  if(kind==='delete'){
   const row=await db.prepare('DELETE FROM entries WHERE id=? AND kind=? RETURNING data').bind(f.get('id'),'project').first()
-  if(row)await env.IMAGES.delete(JSON.parse(row.data).image)
+  if(row){
+   const {image,fullImage}=JSON.parse(row.data)
+   await Promise.all([image,fullImage].filter(Boolean).map(key=>env.IMAGES.delete(key)))
+  }
   return reply({})
  }
- const data={}
- for(const name of kind==='lead'?['name','contact','category','brief']:['name','category','brief','solution','result']){
+ const editing=kind==='photos'
+ const id=editing?f.get('id'):crypto.randomUUID()
+ if(typeof id!=='string')return reply({},400)
+ const row=editing?await db.prepare("SELECT data FROM entries WHERE id=? AND kind='project'").bind(id).first():null
+ if(editing&&!row)return reply({},404)
+ const data=row?JSON.parse(row.data):{}
+ const fields=kind==='lead'?['name','contact','category','brief']:['name','category','brief','solution','result']
+ for(const name of editing?[]:fields){
   const value=f.get(name)
   if(typeof value!=='string'||!value.trim()||value.length>4000)return reply({},400)
   data[name]=value.trim()
  }
- const id=crypto.randomUUID()
- if(kind==='project'){
-  const image=f.get('image')
-  if(!image?.size||image.size>8388608||!['image/jpeg','image/png','image/webp'].includes(image.type))return reply({},400)
-  data.image=id
-  await env.IMAGES.put(id,await image.arrayBuffer(),{metadata:{contentType:image.type}})
+ const uploads=[],removed=[]
+ if(kind!=='lead'){
+  data.crop=f.get('crop')??'center'
+  if(!['center','top','bottom','left','right','contain'].includes(data.crop))return reply({},400)
+  for(const field of ['image','fullImage']){
+   const file=f.get(field)
+   if(file===null||file instanceof File&&!file.size&&!file.name)continue
+   if(!(file instanceof File)||!file.size||file.size>8388608||!['image/jpeg','image/png','image/webp'].includes(file.type))return reply({},400)
+   if(data[field])removed.push(data[field])
+   data[field]=crypto.randomUUID()
+   uploads.push([data[field],file])
+  }
+  if(!data.image)return reply({},400)
+  if(f.has('useCover')&&data.fullImage){
+   if(f.get('fullImage')?.size)return reply({},400)
+   removed.push(data.fullImage)
+   delete data.fullImage
+  }
  }
- try{await db.prepare('INSERT INTO entries(id,kind,data) VALUES(?,?,?)').bind(id,kind,JSON.stringify(data)).run()}
- catch(err){if(data.image)await env.IMAGES.delete(id);throw err}
+ const saved=[]
+ try{
+  for(const [key,file] of uploads){
+   await env.IMAGES.put(key,await file.arrayBuffer(),{metadata:{contentType:file.type}})
+   saved.push(key)
+  }
+  if(editing){
+   const updated=await db.prepare("UPDATE entries SET data=? WHERE id=? AND kind='project' AND data=? RETURNING id").bind(JSON.stringify(data),id,row.data).first()
+   if(!updated)throw Error('Project changed during upload')
+  }else await db.prepare('INSERT INTO entries(id,kind,data) VALUES(?,?,?)').bind(id,kind,JSON.stringify(data)).run()
+ }catch(err){await Promise.all(saved.map(key=>env.IMAGES.delete(key)));throw err}
+ await Promise.all(removed.map(key=>env.IMAGES.delete(key)))
  return reply({id})
 }
