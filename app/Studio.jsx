@@ -19,35 +19,14 @@ const steps=[
  ['Дизайн','Показываем визуальное направление на ключевом экране. После согласования оформляем остальные страницы, мобильную версию, загрузку и ошибки.'],
  ['Разработка','Собираем интерфейс, серверную часть и интеграции. Даём ссылку на тестовую версию, где вы можете проверить продукт на своих данных.'],
  ['Проверка и запуск','Тестируем формы, доступы и отображение на разных устройствах. После приёмки подключаем домен, передаём исходники и показываем, как обновлять контент. Условия поддержки согласуем отдельно.']]
-function Photo({src,crop,alt,full=false,priority=false}){
+export function Photo({src,crop,alt,full=false,priority=false}){
  const [loaded,setLoaded]=useState('')
  const style=full?undefined:crop==='contain'?{objectFit:'contain'}:{objectPosition:crop}
  return <img loading={priority?'eager':'lazy'} fetchPriority={priority?'high':'auto'} decoding="async"
   className={(full?'project-photo':'cover')+(loaded===src?'':' photo-loading')} src={src} alt={alt} style={style}
   onLoad={()=>setLoaded(src)} onError={()=>setLoaded(src)}/>
 }
-function PhotoFields({item}){
- const [crop,setCrop]=useState(item?.crop||'center')
- const [cover,setCover]=useState(''),[full,setFull]=useState('')
- const [useCover,setUseCover]=useState(false)
- useEffect(()=>()=>{if(cover)URL.revokeObjectURL(cover)},[cover])
- useEffect(()=>()=>{if(full)URL.revokeObjectURL(full)},[full])
- const preview=set=>e=>set(e.target.files.length?URL.createObjectURL(e.target.files[0]):'')
- const image=cover||(item&&'/api?image='+item.image)
- const photo=useCover?image:full||(item?.fullImage?'/api?image='+item.fullImage:image)
- const accept="image/jpeg,image/webp,image/png"
- return <>
- <label>{item?'Заменить обложку':'Обложка'} (до 8 МБ)<input type="file" accept={accept} required={!item} name="image" onChange={preview(setCover)}/></label>
- <label>Обложка на главной и в списке проектов<span className="select-field"><select name="crop" value={crop} onChange={e=>setCrop(e.target.value)}>
- {Object.entries({center:'По центру',top:'По верхнему краю',bottom:'По нижнему краю',left:'По левому краю',right:'По правому краю',contain:'Целиком без обрезки'}).map(([value,label])=><option key={value} value={value}>{label}</option>)}
- </select><ChevronDownIcon aria-hidden="true" size={19}/></span></label>
- {image&&<Photo src={image} crop={crop} alt="Предпросмотр обложки"/>}
- <label>Полное фото на странице проекта (до 8 МБ)<input type="file" accept={accept} name="fullImage" disabled={useCover} onChange={preview(setFull)}/></label>
- {item?.fullImage?<label><input type="checkbox" name="useCover" checked={useCover} onChange={e=>setUseCover(e.target.checked)}/> Удалить отдельное фото и показывать обложку целиком</label>:<span>Если не выбрать файл, покажем обложку целиком.</span>}
- {photo&&<details><summary>Посмотреть полное фото</summary><Photo full src={photo} alt="Предпросмотр полного фото"/></details>}
- </>
-}
-function Skeleton({type}){
+export function Skeleton({type}){
  const cards=type==='cards'
  return <div className={'skeleton '+(cards?'grid':type)} role="status" aria-label="Загрузка" aria-busy="true">
  {Array.from({length:type==='detail'?1:2},(_,i)=><div key={i} aria-hidden="true">
@@ -60,52 +39,34 @@ function Rows({items}){
  return <div>{items.map(([title,body])=><article key={title}><h3>{title}</h3><p>{body}</p></article>)}</div>
 }
 const Action=()=> <a className="btn" href="/contact">Обсудить проект</a>
-function Brand(){return <a className="brand" href="/"><img src="/favicon.svg" alt=""/>azat coding</a>}
+export function Brand(){return <a className="brand" href="/"><img src="/favicon.svg" alt=""/>azat coding</a>}
 export default function Studio({page}){
- const [published,setPublished]=useState(0)
  const home=page==='home'
- const detail=!home&&!Object.hasOwn(pages,page)&&!Object.hasOwn(directions,page)&&!['admin','contact'].includes(page)
+ const detail=!home&&!Object.hasOwn(pages,page)&&!Object.hasOwn(directions,page)&&page!=='contact'
  const url=home?'/api?featured':page==='projects'?'/api?cards':detail?'/api?project='+encodeURIComponent(page):null
  const [list,setList]=useState(null),[loadError,setLoadError]=useState(false),[error,setError]=useState('')
- const [key,setKey]=useState(''),[leads,setLeads]=useState(null),[busy,setBusy]=useState(false),[done,setDone]=useState(false)
+ const [busy,setBusy]=useState(false),[done,setDone]=useState(false)
  const [motion,toggleMotion]=useMotion()
  const [open,toggle]=useState(false)
- async function request(url,body,token=key){
-  const res=await fetch(url,{method:body?'POST':'GET',headers:token?{Authorization:'Bearer '+token}:{},body})
-  if(!res.ok)throw Error(res.status===403?'Проверьте ключ доступа.':'Проверьте поля и размер файла.')
-  return res.json()
- }
  async function reload(){
   setLoadError(false)
-  try{setList(await request(url||'/api'))}catch{setLoadError(true)}
+  try{const res=await fetch(url);if(!res.ok)throw Error();setList(await res.json())}catch{setLoadError(true)}
  }
- useEffect(()=>{if(url||leads)reload()},[url,leads])
+ useEffect(()=>{if(url)reload()},[url])
  async function send(event){
   event.preventDefault()
-  const form=event.currentTarget
-  const data=new FormData(form)
-  const kind=data.get('kind')
-  if(kind==='delete'&&!confirm('Удалить проект из портфолио?'))return
+  const data=new FormData(event.currentTarget)
   setBusy(true);setError('')
   try{
-   if(kind==='login'){
-    const token=String(data.get('key')).trim()
-    setLeads(await request('/api?leads',null,token));setKey(token)
-   }else{
-    await request('/api',data)
-    if(kind==='lead')setDone(true)
-    else{
-     if(kind==='project'){form.reset();setPublished(n=>n+1)}
-     if(kind==='photos')form.closest('details').open=false
-     await reload()
-    }
-   }
-  }catch(e){setError(e.message==='Failed to fetch'?'Ошибка сети. Попробуйте ещё раз.':e.message)}
+   const res=await fetch('/api',{method:'POST',body:data})
+   if(!res.ok)throw Error()
+   setDone(true)
+  }catch{setError('Не удалось отправить заявку. Проверьте поля и попробуйте ещё раз.')}
   finally{setBusy(false)}
  }
  const chosen=detail&&list?.[0]
  const pending=loadError?<p role="alert">Не удалось загрузить проекты. <button className="btn light" onClick={reload}>Повторить</button></p>
-  :!list?<Skeleton type={detail?'detail':page==='admin'?'rows':'cards'}/>:null
+  :!list?<Skeleton type={detail?'detail':'cards'}/>:null
  function gallery(){
   return <section><div className="heading"><h2>{home?'Избранные проекты':'Все работы'}</h2>{home&&<a href="/projects">Все проекты</a>}</div>
   {pending||(!list.length?<p>Пока нет опубликованных проектов.</p>:
@@ -156,20 +117,8 @@ export default function Studio({page}){
  <label>Что нужно сделать?<span className="select-field"><select name="category" value={service} onChange={e=>selectService(e.target.value)}>{services.map(([s])=><option key={s}>{s}</option>)}<option>Нужна консультация</option></select><ChevronDownIcon aria-hidden="true" size={19}/></span></label>
  <label>О проекте<textarea required name="brief" maxLength={4000} placeholder="Задача, желаемые сроки и бюджет"/></label>
  <label><input required type="checkbox"/> Согласен на обработку данных для ответа на заявку</label>{submit('Отправить заявку')}</form>}</section>}
- {page==='admin'&&<section><h2>Кабинет студии</h2>{!leads&&busy?<Skeleton type="rows"/>:!leads?<form onSubmit={send}><input type="hidden" name="kind" value="login"/><label>Ключ доступа<input name="key" required type="password"/></label>{submit('Войти')}</form>:<>
- <h3>Заявки ({leads.length})</h3>{leads.map(l=><article key={l.id}><div>{l.name}<p>{l.contact}</p>{l.date} UTC</div><div>{l.category}<p>{l.brief}</p></div></article>)}
- <h3>Добавить проект</h3><form onSubmit={send}><input type="hidden" name="kind" value="project"/>
- <label>Название<input required name="name" maxLength={100}/></label><label>Тип проекта<input required name="category" maxLength={120}/></label>
- <PhotoFields key={published}/>
- {Object.entries({brief:'Задача',solution:'Решение',result:'Результат'}).map(([k,v])=><label key={k}>{v}<textarea name={k} required maxLength={4000}/></label>)}{submit('Опубликовать проект')}</form>
- {busy&&list&&<Skeleton type="rows"/>}
- <div hidden={busy&&!!list}>
- {pending||(!list.length?<p>Пока нет опубликованных проектов.</p>:list.map(item=><article key={item.id}><div><a href={'/'+item.id}>{item.name}</a>
- <details><summary>Обложка и полное фото</summary><form onSubmit={send}><input type="hidden" name="kind" value="photos"/><input type="hidden" name="id" value={item.id}/>
- <PhotoFields key={item.image+item.fullImage+item.crop} item={item}/>{submit('Сохранить фото')}</form></details>
- </div><form onSubmit={send}><input type="hidden" name="kind" value="delete"/><input type="hidden" name="id" value={item.id}/>{submit('Удалить')}</form></article>))}</div></>}</section>}
  {detail&&!chosen&&<section>{pending||<><h2>Проект не найден</h2><a href="/projects">Все проекты</a></>}</section>}
  {error&&<p role="alert">{error}</p>}
- {page!=='admin'&&page!=='contact'&&<Banner/>}
+ {page!=='contact'&&<Banner/>}
  </main><Footer motion={motion} toggleMotion={toggleMotion} pages={pages} Brand={Brand}/></>
 }

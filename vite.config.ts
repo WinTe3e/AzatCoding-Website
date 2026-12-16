@@ -21,6 +21,7 @@ export default defineConfig(async () => {
       strictPort: true,
       fs: {
         deny: [
+          ".dev.vars*",
           ".env",
           ".env.*",
           "*.{crt,pem}",

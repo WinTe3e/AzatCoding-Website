@@ -1,5 +1,6 @@
 import {env} from 'cloudflare:workers'
 import schema from '../../drizzle/0001.sql?raw'
+import {authorized,team} from './team.js'
 
 let initialized=false
 async function database(){
@@ -11,11 +12,9 @@ async function database(){
 }
 
 const reply=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store'}})
-function admin(req){
- return !!env.ADMIN_KEY && req.headers.get('authorization')==='Bearer '+env.ADMIN_KEY
-}
 export async function GET(req){
  const q=new URL(req.url).searchParams
+ if(q.has('team'))return team(req)
  if(q.has('image')){
   const key=q.get('image')
   if(!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(key))return new Response(null,{status:404})
@@ -24,7 +23,7 @@ export async function GET(req){
   return new Response(file,{headers:{'Content-Type':metadata.contentType,'X-Content-Type-Options':'nosniff','Cache-Control':'private, max-age=86400, immutable'}})
  }
  const leads=q.has('leads')
- if(leads&&!admin(req))return reply({},403)
+ if(leads&&!await authorized(req))return reply({},403)
  const db=await database()
  if(!leads&&q.has('project')){
   const row=await db.prepare("SELECT * FROM entries WHERE kind='project' AND id=?").bind(q.get('project')).first()
@@ -41,9 +40,10 @@ export async function GET(req){
  return reply(rows.results.map(row=>({...JSON.parse(row.data),id:row.id,date:row.created})))
 }
 export async function POST(req){
+ if(new URL(req.url).searchParams.has('team'))return team(req)
  const f=await req.formData()
  const kind=f.get('kind')
- if(kind!=='lead'&&!admin(req))return reply({},403)
+ if(kind!=='lead'&&!await authorized(req))return reply({},403)
  if(!['lead','project','photos','delete'].includes(kind))return reply({},400)
  const db=await database()
  if(kind==='delete'){

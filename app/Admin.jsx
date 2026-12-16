@@ -1,0 +1,278 @@
+'use client'
+import './admin.css'
+import {useEffect,useState} from 'react'
+import {ChevronDownIcon,ArrowRightIcon,ClockIcon,LogOutIcon,CodeXmlIcon} from 'lucide-react'
+import {Photo,Skeleton,Brand} from './Studio'
+
+function PhotoFields({item}){
+ const [crop,setCrop]=useState(item?.crop||'center')
+ const [cover,setCover]=useState(''),[full,setFull]=useState('')
+ const [useCover,setUseCover]=useState(false)
+ useEffect(()=>()=>{if(cover)URL.revokeObjectURL(cover)},[cover])
+ useEffect(()=>()=>{if(full)URL.revokeObjectURL(full)},[full])
+ const preview=set=>e=>set(e.target.files.length?URL.createObjectURL(e.target.files[0]):'')
+ const image=cover||(item&&'/api?image='+item.image)
+ const photo=useCover?image:full||(item?.fullImage?'/api?image='+item.fullImage:image)
+ const accept="image/jpeg,image/webp,image/png"
+ return <>
+ <label>{item?'Заменить обложку':'Обложка'} (до 8 МБ)<input type="file" accept={accept} required={!item} name="image" onChange={preview(setCover)}/></label>
+ <label>Обложка на главной и в списке проектов<span className="select-field"><select name="crop" value={crop} onChange={e=>setCrop(e.target.value)}>
+ {Object.entries({center:'По центру',top:'По верхнему краю',bottom:'По нижнему краю',left:'По левому краю',right:'По правому краю',contain:'Целиком без обрезки'}).map(([value,label])=><option key={value} value={value}>{label}</option>)}
+ </select><ChevronDownIcon aria-hidden="true" size={19}/></span></label>
+ {image&&<Photo src={image} crop={crop} alt="Предпросмотр обложки"/>}
+ <label>Полное фото на странице проекта (до 8 МБ)<input type="file" accept={accept} name="fullImage" disabled={useCover} onChange={preview(setFull)}/></label>
+ {item?.fullImage?<label><input type="checkbox" name="useCover" checked={useCover} onChange={e=>setUseCover(e.target.checked)}/> Удалить отдельное фото и показывать обложку целиком</label>:<span>Если не выбрать файл, покажем обложку целиком.</span>}
+ {photo&&<details><summary>Посмотреть полное фото</summary><Photo full src={photo} alt="Предпросмотр полного фото"/></details>}
+ </>
+}
+
+function Leads({leads}){
+ return <> <h3>Заявки ({leads.length})</h3>{leads.map(l=><article key={l.id}><div>{l.name}<p>{l.contact}</p>{l.date} UTC</div><div>{l.category}<p>{l.brief}</p></div></article>)}{!leads.length&&<p>Пока нет заявок от клиентов.</p>}</>
+}
+function Projects({list,reload,report}){
+ const [busy,setBusy]=useState(false),[published,setPublished]=useState(0)
+ async function send(event){
+  event.preventDefault()
+  const form=event.currentTarget
+  const data=new FormData(form)
+  const kind=data.get('kind')
+  if(kind==='delete'&&!confirm('Удалить проект из портфолио?'))return
+  setBusy(true);report('')
+  try{
+   await request('/api',data)
+   if(kind==='project'){form.reset();setPublished(n=>n+1)}
+   if(kind==='photos')form.closest('details').open=false
+   await reload()
+  }catch(e){report(e.message)}
+  finally{setBusy(false)}
+ }
+ const submit=label=><button className="btn" disabled={busy}>{busy?'Подождите…':label}</button>
+ return <>
+ <h3>Добавить проект</h3><form onSubmit={send}><input type="hidden" name="kind" value="project"/>
+ <label>Название<input required name="name" maxLength={100}/></label><label>Тип проекта<input required name="category" maxLength={120}/></label>
+ <PhotoFields key={published}/>
+ {Object.entries({brief:'Задача',solution:'Решение',result:'Результат'}).map(([k,v])=><label key={k}>{v}<textarea name={k} required maxLength={4000}/></label>)}{submit('Опубликовать проект')}</form>
+ {busy&&list&&<Skeleton type="rows"/>}
+ <div hidden={busy&&!!list}>
+ {(!list.length?<p>Пока нет опубликованных проектов.</p>:list.map(item=><article key={item.id}><div><a href={'/'+item.id}>{item.name}</a>
+ <details><summary>Обложка и полное фото</summary><form onSubmit={send}><input type="hidden" name="kind" value="photos"/><input type="hidden" name="id" value={item.id}/>
+ <PhotoFields key={item.image+item.fullImage+item.crop} item={item}/>{submit('Сохранить фото')}</form></details>
+ </div><form onSubmit={send}><input type="hidden" name="kind" value="delete"/><input type="hidden" name="id" value={item.id}/>{submit('Удалить')}</form></article>))}</div>
+ </>
+}
+
+const tabs={home:'Главная',tasks:'Задания',people:'Команда',access:'Вступление',leads:'Заявки с сайта',projects:'Проекты'}
+const statuses={open:'Открыта',doing:'В работе',done:'Завершена'}
+const date=value=>new Date(value+'T00:00:00').toLocaleDateString('ru-RU',{day:'numeric',month:'short',year:'numeric'})
+const errors={400:'Проверьте заполнение полей.',401:'Неверная почта или пароль.',403:'Нет доступа. Обновите страницу и войдите снова.',409:'Данные изменились. Обновите страницу.',410:'Ссылка устарела. Попросите администратора создать новую.',429:'Слишком много попыток. Повторите через минуту.'}
+async function request(url,data){
+ const form=data instanceof FormData
+ const res=await fetch(url,data?{method:'POST',headers:{'X-Azat':'1',...(!form&&{'Content-Type':'application/json'})},body:form?data:JSON.stringify(data)}:{cache:'no-store'})
+  .catch(()=>{throw Error('Ошибка сети. Попробуйте ещё раз.')})
+ if(!res.ok)throw Error(errors[res.status]||'Не удалось выполнить запрос. Попробуйте ещё раз.')
+ return res.json()
+}
+function Entry({mode,setMode,invite,run,busy,error}){
+ const login=mode==='login',activate=mode==='activate',waiting=mode==='waiting'
+ function submit(event){
+  event.preventDefault()
+  const data=Object.fromEntries(new FormData(event.currentTarget))
+  run({action:mode,...data,invite},()=>{
+   if(mode==='request')setMode('waiting')
+   else location.replace('/admin')
+  })
+ }
+ return <main className="entry">
+  <div className="entryBox">
+   <Brand/>
+   <div className="entryBody">
+    <small>{waiting?<ClockIcon/>:<CodeXmlIcon/>}Команда Azat Coding</small>
+    <h1>{{login:'Вход в кабинет',request:'Запрос доступа',waiting:'Заявка отправлена',activate:'Создайте пароль'}[mode]}</h1>
+    {waiting?<p role="status">Дождитесь одобрения. Администратор передаст вам личную ссылку для создания пароля.</p>:<>
+     {mode==='request'&&<p>Укажите имя и рабочую почту. Заявку рассмотрит администратор команды.</p>}
+     <form key={mode} onSubmit={submit} method="post">
+      {mode==='request'&&<label>Имя<input name="name" autoComplete="name" maxLength={100} required/></label>}
+      {!activate&&<label>Email<input type="email" name="email" autoComplete={login?'username':'email'} placeholder="name@example.com" required maxLength={254}/></label>}
+      {(login||activate)&&<label>{activate?'Пароль от 12 символов':'Пароль'}<input type="password" name="password" required minLength={activate?12:1} maxLength={256} autoComplete={activate?'new-password':'current-password'}/></label>}
+      {error&&<p role="alert">{error}</p>}
+      <button className="btn" disabled={busy}>{busy?'Подождите…':login?'Войти':activate?'Сохранить и войти':'Отправить заявку'}<ArrowRightIcon size={19}/></button>
+     </form>
+    </>}
+    <a className="btn light" href={login?'/admin?request':'/admin'}>{login?'Запросить доступ':'Вернуться ко входу'}</a>
+   </div>
+  </div>
+ </main>
+}
+function Home({tasks,people,openTask}){
+ const open=tasks.filter(t=>t.status!=='done'),done=tasks.length-open.length
+ const percent=tasks.length?Math.round(done/tasks.length*100):0
+ return <>
+  <div className="progressBox">
+   <div><h2>Прогресс команды</h2><span>Открыто {open.length} · Завершено {done} из {tasks.length}</span></div>
+   <strong>{percent}%</strong>
+   <progress aria-label="Завершено задач" max={tasks.length||1} value={done}/>
+  </div>
+  <h2>Открытые задачи</h2>
+  {!open.length?<p>Нет открытых задач.</p>:<div className="taskTable">
+   <div className="taskRow"><span>Исполнитель</span><span>Задача</span><span>Дедлайн</span><span>Статус</span></div>
+   {open.map(t=><button className="taskRow" key={t.id} onClick={()=>openTask(t.member)}>
+    <span>{people[t.member]?.name||'Без исполнителя'}</span><b>{t.title}</b><time dateTime={t.deadline}>{date(t.deadline)}</time><span className={'state '+t.status}>{statuses[t.status]}</span>
+   </button>)}
+  </div>}
+ </>
+}
+function TaskForm({members,task,run,member}){
+ function submit(event){
+  event.preventDefault()
+  const form=event.currentTarget
+  run({action:'task',id:task?.id,...Object.fromEntries(new FormData(form))},()=>{
+   form.closest('details').open=false
+   if(!task)form.reset()
+  })
+ }
+ return <details>
+  <summary>{task?'Изменить':'+ Новая задача'}</summary>
+  <form onSubmit={submit}>
+   <label>Название<input name="title" required maxLength={160} defaultValue={task?.title}/></label>
+   <label>Описание<textarea name="details" maxLength={4000} defaultValue={task?.details}/></label>
+   <label>Исполнитель<select name="member" defaultValue={task?.member||member} required><option value="" disabled>Выберите участника</option>
+    {members.map(m=><option key={m.id} value={m.id}>{m.name}</option>)}
+   </select></label>
+   <label>Дедлайн<input type="date" name="deadline" required defaultValue={task?.deadline}/></label>
+   <button className="btn">Сохранить</button>
+  </form>
+ </details>
+}
+function Tasks({data,member,setMember,run}){
+ const {members,user,tasks}=data
+ const people=members.filter(m=>!member||m.id===member)
+ return <>
+  <div className="taskTools"><label>Исполнитель<select value={member} onChange={e=>setMember(e.target.value)}>
+   <option value="">Вся команда</option>
+   {members.map(m=><option value={m.id} key={m.id}>{m.name}</option>)}
+  </select></label>
+  {user.admin&&<TaskForm key={member} members={members} run={run} member={member}/>}</div>
+  {people.map(m=>{
+   const items=tasks.filter(t=>t.member===m.id)
+   return <div className="taskGroup" key={m.id}>
+    <h2>{m.name}</h2>
+    {!items.length&&<p>Задач пока нет.</p>}
+    {items.map(t=><div className="workItem" key={t.id}>
+     <div><time dateTime={t.deadline}>До {date(t.deadline)}</time><h3>{t.title}</h3><p>{t.details}</p></div>
+     {user.admin||user.id===m.id?<label>Статус<select value={t.status} onChange={e=>run({action:'status',id:t.id,status:e.target.value})}>
+      {Object.entries(statuses).map(([id,name])=><option key={id} value={id}>{name}</option>)}
+     </select></label>:<span className={'state '+t.status}>{statuses[t.status]}</span>}
+     {user.admin&&<><TaskForm members={members} task={t} run={run}/>
+      <button className="plain" onClick={()=>confirm('Удалить задачу «'+t.title+'»?')&&run({action:'deleteTask',id:t.id})}>Удалить</button></>}
+    </div>)}
+   </div>
+  })}
+ </>
+}
+
+function People({data,run}){
+ const {members,user,tasks}=data
+ const groups=[...new Set(members.map(m=>m.department))]
+ function update(e,id){
+  e.preventDefault()
+  const form=e.currentTarget
+  const fields=Object.fromEntries(new FormData(form))
+  run({action:'profile',id,...fields,admin:!!fields.admin},()=>{form.closest('details').open=false})
+ }
+ return <>
+  <datalist id="departments">{groups.filter(Boolean).map(d=><option key={d} value={d}/>)}</datalist>
+  {groups.map(d=><div className="teamGroup" key={d}>
+   <h2>{d||'Без отдела'}</h2>
+   {members.filter(m=>m.department===d).map(m=><div key={m.id} className="person">
+    <div><b>{m.name}</b>{!!m.admin&&<span className="state">Администратор</span>}<p>{m.job||'Должность не указана'}</p>{m.email&&<span>{m.email}</span>}</div>
+    {(user.owner||user.admin&&!m.admin)&&<details>
+     <summary>Редактировать</summary>
+     <form onSubmit={e=>update(e,m.id)}>
+      <label>Имя<input required name="name" maxLength={100} defaultValue={m.name}/></label>
+      <label>Должность<input name="job" maxLength={80} defaultValue={m.job} placeholder="Фронтенд-разработчик"/></label>
+      <label>Отдел<input name="department" maxLength={80} defaultValue={d} list="departments" placeholder="Выберите или введите название"/></label>
+      {user.owner&&m.id!==user.id&&<label><input type="checkbox" name="admin" defaultChecked={!!m.admin}/> Права администратора</label>}
+      <button className="btn">Сохранить</button>
+     </form>
+     {m.id!==user.id&&(tasks.some(t=>t.member===m.id)?<p>Перед отзывом доступа переназначьте задачи участника.</p>:<button className="plain" onClick={()=>confirm('Отозвать доступ для '+m.name+'?')&&run({action:'remove',id:m.id})}>Отозвать доступ</button>)}
+    </details>}
+   </div>)}
+  </div>)}
+ </>
+}
+function Access({pending,run}){
+ const [link,setLink]=useState(null)
+ return <>
+  <p>{pending.length?'Проверьте имя и почту. После одобрения отправьте одноразовую ссылку лично участнику.':'Заявок на вступление пока нет.'}</p>
+  {pending.map(m=><div key={m.id} className="person">
+   <div><b>{m.name}</b><p>{m.email}</p><span>{m.invite_until>Date.now()?'Ссылка создана':m.created+' UTC'}</span></div>
+   <div className="actions">
+    <button className="btn" onClick={()=>run({action:'approve',id:m.id},result=>setLink({id:m.id,url:location.origin+'/admin#invite='+result.invitation}))}>{m.invite_until>Date.now()?'Новая ссылка':'Одобрить'}</button>
+    <button className="btn light" onClick={()=>confirm('Отклонить заявку и отменить приглашение?')&&run({action:'remove',id:m.id})}>Отклонить</button>
+   </div>
+   {link?.id===m.id&&<label>Ссылка для {m.email} действует 24 часа. Скопируйте её сейчас.<input readOnly value={link.url} onFocus={e=>e.target.select()}/></label>}
+  </div>)}
+ </>
+}
+export default function Admin(){
+ const [data,setData]=useState(null),[tab,setTab]=useState('home'),[member,setMember]=useState('')
+ const [mode,setMode]=useState('login'),[invite,setInvite]=useState('')
+ const [busy,setBusy]=useState(false),[error,report]=useState(''),[items,setItems]=useState(null)
+ const user=data?.user
+ const pendingCount=data?.pending?.filter(m=>!(m.invite_until>Date.now())).length
+ useEffect(()=>{
+  if(location.hash.startsWith('#invite=')){
+   setInvite(location.hash.slice(8));setMode('activate')
+   setData({user:null})
+  }else if(new URLSearchParams(location.search).has('request')){
+   setMode('request');setData({user:null})
+  }else request('/api?team').then(setData).catch(e=>{report(e.message);setData({user:null})})
+ },[])
+ async function run(payload,after){
+  setBusy(true);report('')
+  try{
+   const result=await request('/api?team',payload)
+   after?.(result)
+   if(user&&payload.action!=='logout')setData(await request('/api?team'))
+  }catch(e){report(e.message)}
+  finally{setBusy(false)}
+ }
+ const endpoint=tab==='leads'?'/api?leads':tab==='projects'?'/api':null
+ useEffect(()=>{
+  if(!endpoint||!user?.admin)return
+  let active=true
+  request(endpoint).then(list=>{if(active)setItems(list)}).catch(e=>{if(active)report(e.message)})
+  return ()=>{active=false}
+ },[endpoint,user?.admin])
+ if(!data)return <main className="wrap"><Skeleton type="rows"/></main>
+ if(!user)return <Entry {...{mode,setMode,invite,run,busy,error}}/>
+ async function navigate(next,filter=''){
+  if(next===tab&&next==='projects')return
+  setBusy(true);report('')
+  try{
+   const fresh=await request('/api?team')
+   setData(fresh)
+   if(next===tab&&next==='leads')setItems(await request('/api?leads'))
+   else if(next!==tab)setItems(null)
+   setTab(fresh.user?.admin||['home','tasks','people'].includes(next)?next:'home')
+   setMember(fresh.members?.some(m=>m.id===filter)?filter:'')
+  }catch(e){report(e.message)}
+  finally{setBusy(false)}
+ }
+ return <main className="workspace wrap">
+  <div className="workspaceTop"><Brand/><span>{user.name}</span>
+   <button className="btn light" disabled={busy} onClick={()=>run({action:'logout'},()=>location.replace('/admin'))}><LogOutIcon size={17}/>Выйти</button>
+  </div>
+  <div className="tabs">{Object.entries(tabs).slice(0,user.admin?6:3).map(([id,title])=>
+   <button key={id} aria-pressed={tab===id} disabled={busy} onClick={()=>navigate(id)}>{title}{id==='access'&&pendingCount?' · '+pendingCount:''}</button>)}</div>
+  <h1>{tabs[tab]}</h1>
+  {error&&<p role="alert">{error}</p>}
+  <fieldset disabled={busy}>
+   {tab==='home'&&<Home tasks={data.tasks} people={Object.fromEntries(data.members.map(m=>[m.id,m]))} openTask={id=>navigate('tasks',id)}/>}
+   {tab==='tasks'&&<Tasks {...{data,member,setMember,run}}/>}
+   {tab==='people'&&<People {...{data,run}}/>}
+   {user.admin&&tab==='access'&&<Access pending={data.pending} run={run}/>}
+   {user.admin&&endpoint&&(!items?!error&&<Skeleton type="rows"/>:tab==='leads'?<Leads leads={items}/>:<Projects list={items} reload={async()=>setItems(await request('/api'))} report={report}/>)}
+  </fieldset>
+ </main>
+}

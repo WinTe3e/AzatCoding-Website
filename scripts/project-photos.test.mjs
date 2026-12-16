@@ -18,7 +18,7 @@ test('project photos can be added, replaced and removed independently',async()=>
  }
  const read=path=>readFileSync(new URL(path,import.meta.url),'utf8')
  const route=read('../app/api/route.js').replace(/^import .*$/gm,'').replaceAll('export async','async')
- const post=new Function('env','schema',route+'\nreturn POST')(env,read('../drizzle/0001.sql'))
+ const post=new Function('env','schema','authorized',route+'\nreturn POST')(env,read('../drizzle/0001.sql'),req=>req.headers.get('authorization')==='Bearer '+env.ADMIN_KEY)
  const send=(fields,token='test')=>{
   const body=new FormData()
   for(const [key,value] of Object.entries(fields))body.set(key,value)

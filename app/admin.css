@@ -1,0 +1,57 @@
+.entry{min-height:100svh;display:grid;place-items:center;padding:36px 5%;background:radial-gradient(ellipse at top,var(--wash),transparent 62%)}
+.entryBox{width:min(100%,456px);min-width:0}
+.entryBox .brand{justify-content:center;margin-bottom:36px}
+.entryBody,.progressBox{border:1px solid var(--line);border-radius:24px;background:var(--paper);padding:clamp(22px,4vw,40px)}
+.entryBody small{gap:8px}
+.entryBody small svg,.progressBox strong{color:var(--active)}
+.entryBody h1{font-size:clamp(32px,5vw,42px);margin:18px 0 28px}
+.entryBody p,.workspace p{font-size:16px}
+.entryBody form{margin-bottom:12px;grid-template-columns:minmax(0,1fr)}
+.entryBody .btn{width:100%}
+.entry .btn,.workspace .btn{gap:10px}
+.entry [role=alert],.workspace [role=alert]{position:static;border-radius:12px;margin:0 0 12px}
+.workspace.wrap{max-width:1120px;padding-bottom:70px}
+.workspaceTop{display:flex;align-items:center;gap:16px;padding:24px 0;border-bottom:1px solid var(--line)}
+.workspaceTop .brand{margin-right:auto;white-space:nowrap}
+.workspace .btn{height:44px;padding:0 18px;font-size:15px}
+.workspace .tabs{display:flex;flex-wrap:wrap;margin:24px 0 38px}
+.workspace h1{font-size:clamp(38px,5vw,56px);margin:0 0 28px}
+.workspace h2{font-size:clamp(25px,3vw,32px);margin:34px 0 20px}
+.workspace h3{font-size:22px;margin:14px 0}
+.workspace fieldset{border:0;padding:0;min-width:0;margin:0}
+.progressBox{display:grid;grid-template-columns:1fr auto;align-items:center;gap:22px;background:var(--surface)}
+.progressBox h2{margin:0 0 12px}
+.progressBox strong{font-size:clamp(34px,5vw,58px);letter-spacing:-.055em}
+.progressBox span,.taskRow:first-child,.workspace time,.person div>span:not(.state){color:var(--quiet);font-size:14px}
+.progressBox progress{grid-column:1/-1;width:100%;height:10px;appearance:none;accent-color:var(--orange);border:none;border-radius:20px;overflow:hidden;background:var(--line)}
+.progressBox progress::-webkit-progress-bar{background:transparent}
+.progressBox progress::-webkit-progress-value{background:var(--orange);border-radius:20px}
+.taskRow,.person,.workItem{display:grid;align-items:center;gap:16px;border:0;border-bottom:1px solid var(--line);padding:20px 0;grid-template-columns:1fr 2fr 1fr 140px}
+button.taskRow,.plain{width:100%;font:inherit;text-align:left;color:inherit;background:none;cursor:pointer}
+button.taskRow:hover{background:var(--surface)}
+.state{width:fit-content;border-radius:18px;padding:5px 12px;font-size:14px;background:var(--surface)}
+.state.doing,.person .state{color:var(--active);background:var(--wash)}
+.person .state{display:inline-block;margin-left:10px}
+.state.done{background:#23af7222;color:#38c588}
+[data-theme=light] .state.done{color:#126340}
+.taskTools,.workItem,.person{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}
+.taskTools>label,.workItem>label{width:min(100%,300px)}
+.workspace select{appearance:auto;padding-right:10px}
+.workspace summary,.plain{color:var(--active);cursor:pointer;padding:10px 0}
+.workspace details form{margin-top:14px}
+.workspace form{grid-template-columns:minmax(0,1fr)}
+.plain{border:0;color:var(--quiet);width:fit-content}
+.plain:hover{color:var(--active)}
+.person p,.workItem p{margin:6px 0}
+.person>label{grid-column:1/-1}
+.person .actions{flex-wrap:wrap}
+@media(max-width:680px){
+ .workspaceTop>span,.taskRow:first-child{display:none}
+ .workspaceTop{gap:8px;padding-block:18px}
+ .workspace .tabs{margin:18px 0 28px}
+ .taskRow{grid-template-columns:1fr auto;gap:10px}
+ .taskRow b{grid-column:1/-1;grid-row:1}
+ .taskRow .state{grid-column:2;grid-row:2/4}
+ .taskTools,.workItem,.person{grid-template-columns:minmax(0,1fr);gap:10px}
+ .progressBox{gap:12px;padding:18px}
+}

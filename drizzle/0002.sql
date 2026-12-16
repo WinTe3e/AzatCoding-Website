@@ -1,0 +1,23 @@
+CREATE TABLE IF NOT EXISTS team (
+ id TEXT PRIMARY KEY,
+ email TEXT NOT NULL UNIQUE,
+ name TEXT NOT NULL,
+ job TEXT NOT NULL DEFAULT '',
+ department TEXT NOT NULL DEFAULT '',
+ admin INTEGER NOT NULL DEFAULT 0,
+ password TEXT,
+ invitation TEXT UNIQUE,
+ invite_until INTEGER,
+ session TEXT UNIQUE,
+ session_until INTEGER,
+ created TEXT DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS tasks (
+ id TEXT PRIMARY KEY,
+ member TEXT NOT NULL REFERENCES team(id),
+ title TEXT NOT NULL,
+ details TEXT NOT NULL,
+ deadline TEXT NOT NULL,
+ status TEXT NOT NULL DEFAULT 'open'
+);
+CREATE TABLE IF NOT EXISTS team_limits (ip TEXT PRIMARY KEY, attempts INTEGER, expires INTEGER);
