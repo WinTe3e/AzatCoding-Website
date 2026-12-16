@@ -3,14 +3,14 @@ import {globSync,readFileSync} from 'node:fs'
 import {test} from 'node:test'
 import {Miniflare} from 'miniflare'
 
-test('team invitations, task permissions and client privacy in the built worker',async t=>{
+function setup(t,options={}){
  const root='dist/server'
  const config=JSON.parse(readFileSync(root+'/wrangler.json','utf8'))
  const files=['index.js',...globSync('**/*.js',{cwd:root}).filter(path=>path!=='index.js')]
  const worker=new Miniflare({
   modulesRoot:root,modules:files.map(path=>({type:'ESModule',path:root+'/'+path})),
   compatibilityDate:config.compatibility_date,compatibilityFlags:config.compatibility_flags,
-  d1Databases:['DB'],cf:false,bindings:{ADMIN_EMAIL:'owner@example.org',ADMIN_KEY:'test secret for admin'}
+  d1Databases:['DB'],cf:false,bindings:{ADMIN_EMAIL:'owner@example.org',ADMIN_KEY:'test secret for admin'},...options
  })
  t.after(()=>worker.dispose())
  const api='https://example.org/api'
@@ -23,6 +23,11 @@ test('team invitations, task permissions and client privacy in the built worker'
   return cookie.split(';')[0]
  }
  const dashboard=async cookie=>(await get(cookie)).json()
+ return {worker,get,post,session,dashboard,api}
+}
+
+test('team invitations, task permissions and client privacy in the built worker',async t=>{
+ const {worker,get,post,session,dashboard,api}=setup(t)
  const email='amir@example.org',password='test passphrase'
  const login={action:'login',email,password}
  assert.deepEqual(await dashboard(),{user:null})
@@ -84,4 +89,52 @@ test('team invitations, task permissions and client privacy in the built worker'
  assert.equal((await post({action:'remove',id},owner)).status,200)
  assert.equal((await dashboard(changed)).user,null)
  assert.equal((await dashboard(member)).user,null)
+})
+
+test('Firebase login is pinned to the approved UID and email',async t=>{
+ const email='owner@example.org'
+ const methods=[]
+ let uid='someone-else'
+ const {worker,post,session,dashboard}=setup(t,{
+  bindings:{ADMIN_EMAIL:email,FIREBASE_API_KEY:'test-key'},
+  outboundService:async req=>{
+   const url=new URL(req.url)
+   assert.equal(url.origin,'https://identitytoolkit.googleapis.com')
+   assert.equal(url.searchParams.get('key'),'test-key')
+   const method=url.pathname.split(':')[1]
+   methods.push(method)
+   const body=await req.json()
+   if(method==='update')assert.equal(body.idToken,'test-token')
+   if(body.password==='wrong')return Response.json({error:{message:'INVALID_LOGIN_CREDENTIALS'}},{status:400})
+   return Response.json({email:body.email,localId:uid,idToken:'test-token'})
+  }
+ })
+ assert.equal((await dashboard()).firebase,true)
+ const login={action:'login',email,password:'owner password'}
+ assert.equal((await post(login)).status,401)
+ const db=await worker.getD1Database('DB')
+ await db.prepare("INSERT INTO team (id,email,name,admin,firebase_uid) VALUES ('owner',?,'Owner',1,'owner-uid')").bind(email).run()
+ assert.equal((await post(login)).status,401)
+ uid='owner-uid'
+ const owner=await session(await post(login))
+ assert.ok((await dashboard(owner)).user.owner)
+ const change={action:'changePassword',currentPassword:'wrong',password:'a new password'}
+ assert.equal((await post(change,owner)).status,401)
+ const rotated=await session(await post({...change,currentPassword:login.password},owner))
+ assert.equal(methods.at(-1),'update')
+ assert.equal((await dashboard(owner)).user,null)
+ await post({action:'reset',email})
+ assert.equal(methods.at(-1),'sendOobCode')
+ const member='member@example.org'
+ await post({action:'request',email:member,name:'Member'})
+ const id=(await dashboard(rotated)).pending[0].id
+ const {invitation}=await (await post({action:'approve',id},rotated)).json()
+ uid='member-uid'
+ const activation={action:'activate',invite:invitation,password:'new member password'}
+ const joined=await session(await post(activation))
+ assert.equal(methods.at(-1),'signUp')
+ assert.equal((await dashboard(joined)).user.admin,false)
+ assert.equal((await post(activation)).status,410)
+ assert.equal((await dashboard(rotated)).pending.length,0)
+ assert.equal(await db.prepare('SELECT COUNT(*) FROM team WHERE password IS NOT NULL').first('COUNT(*)'),0)
 })

@@ -1,6 +1,8 @@
 import {env} from 'cloudflare:workers'
 import {createHash,randomBytes,timingSafeEqual} from 'node:crypto'
 import {passwordHash} from './password.js'
+import {authenticate,updatePassword,resetPassword} from './firebase.js'
+import migration from '../../drizzle/0003.sql?raw'
 import schema from '../../drizzle/0002.sql?raw'
 
 const hash=value=>createHash('sha256').update(value).digest('hex')
@@ -21,6 +23,9 @@ let ready=false
 async function database(){
  if(!ready){
   for(const sql of schema.split(';'))if(sql.trim())await env.DB.prepare(sql).run()
+  if(env.FIREBASE_API_KEY&&!await env.DB.prepare("SELECT name FROM pragma_table_info('team') WHERE name='firebase_uid'").first()){
+   await env.DB.prepare(migration).run()
+  }
   ready=true
  }
  return env.DB
@@ -42,18 +47,19 @@ async function current(req){
 export async function authorized(req){
  const auth=req.headers.get('authorization')
  if(auth){
-  if(!env.ADMIN_KEY||!equal(auth,'Bearer '+env.ADMIN_KEY))return false
+  if(env.FIREBASE_API_KEY||!env.ADMIN_KEY||!equal(auth,'Bearer '+env.ADMIN_KEY))return false
   const db=await database()
   return !await db.prepare('SELECT id FROM team WHERE id=? AND password IS NOT NULL').bind(ownerId).first()
  }
  if(req.method==='POST'&&!req.headers.has('X-Azat'))return false
  return !!(await current(req))?.admin
 }
-const active="(id='owner' OR password IS NOT NULL)"
+const credential=env.FIREBASE_API_KEY?'firebase_uid':'password'
+const active="(id='owner' OR "+credential+" IS NOT NULL)"
 const clean=value=>typeof value==='string'?value.trim():''
 async function dashboard(req){
  const user=await current(req)
- if(!user)return reply({user:null})
+ if(!user)return reply(env.FIREBASE_API_KEY?{user:null,firebase:true}:{user:null})
  const db=env.DB
  const members=await db.prepare(`SELECT id,name,job,department,admin${user.admin?',email':''} FROM team WHERE ${active} ORDER BY department,name`).all()
  const tasks=await db.prepare('SELECT * FROM tasks ORDER BY deadline,title').all()
@@ -102,7 +108,7 @@ async function manage(req,data,db){
  }
  if(action==='approve'){
   const invitation=token()
-  const row=await db.prepare('UPDATE team SET invitation=?,invite_until=? WHERE id=? AND password IS NULL RETURNING id')
+  const row=await db.prepare(`UPDATE team SET invitation=?,invite_until=? WHERE id=? AND ${credential} IS NULL RETURNING id`)
    .bind(hash(invitation),Date.now()+24*hour,id).first()
   return row?reply({invitation}):error(409)
  }
@@ -120,7 +126,7 @@ export async function team(req){
   await db.prepare('UPDATE team SET session=NULL,session_until=NULL WHERE session=?').bind(sessionHash(req)).run()
   return reply({},200,cookie(req,''))
  }
- if(!['request','login','activate','changePassword'].includes(action))return manage(req,data,db)
+ if(!['request','login','activate','changePassword','reset'].includes(action))return manage(req,data,db)
  const ip=hash(req.headers.get('CF-Connecting-IP')||'local')
  await db.prepare('DELETE FROM team_limits WHERE expires<=?').bind(now).run()
  const limit=await db.prepare(`INSERT INTO team_limits VALUES(?,1,?) ON CONFLICT(ip)
@@ -131,15 +137,33 @@ export async function team(req){
   if(!user)return error(403)
   const old=data.currentPassword
   if(typeof old!=='string'||!old||old.length>256||typeof password!=='string'||password.length<12||password.length>256||password===old)return error(400)
-  const row=await db.prepare('SELECT id,password FROM team WHERE id=?').bind(user.id).first()
-  if(!matches(row,old))return error(401)
+  const row=await db.prepare(`SELECT id,${credential} AS password FROM team WHERE id=? AND session=?`).bind(user.id,sessionHash(req)).first()
+  if(!row||env.FIREBASE_API_KEY&&!row.password)return error(403)
+  let next
+  if(env.FIREBASE_API_KEY){
+   const status=await updatePassword(user.email,row.password,old,password)
+   if(status!==200)return error(status)
+   next=row.password
+  }else{
+   if(!matches(row,old))return error(401)
+   next=passwordHash(password)
+  }
   const session=token()
-  const updated=await db.prepare('UPDATE team SET password=?,session=?,session_until=? WHERE id=? AND session=? AND password IS ? RETURNING id')
-   .bind(passwordHash(password),hash(session),now+8*hour,user.id,sessionHash(req),row.password).first()
+  const updated=await db.prepare(`UPDATE team SET ${credential}=?,session=?,session_until=? WHERE id=? AND session=? AND ${credential} IS ? RETURNING id`)
+   .bind(next,hash(session),now+8*hour,user.id,sessionHash(req),row.password).first()
   return updated?reply({},200,cookie(req,session)):error(409)
  }
  const email=typeof data.email==='string'?data.email.trim().toLowerCase():''
  if(action!=='activate'&&(email.length>254||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)))return error(400)
+ if(action==='reset'){
+  if(!env.FIREBASE_API_KEY)return error(400)
+  const member=await db.prepare('SELECT id FROM team WHERE email=? AND (firebase_uid IS NOT NULL OR invite_until>?)').bind(email,now).first()
+  if(member){
+   const status=await resetPassword(email)
+   if(status!==200)return error(status)
+  }
+  return reply({})
+ }
  if(action==='request'){
   const name=typeof data.name==='string'?data.name.trim():''
   if(!name||name.length>100)return error(400)
@@ -152,9 +176,19 @@ export async function team(req){
  const args=[hash(session),now+8*hour]
  if(action==='activate'){
   if(password.length<12||typeof invite!=='string'||!/^[a-f0-9]{64}$/.test(invite))return error(400)
-  const row=await db.prepare('UPDATE team SET session=?, session_until=?, password=?, invitation=NULL, invite_until=NULL WHERE invitation=? AND invite_until>? AND email!=? RETURNING id')
-   .bind(...args,passwordHash(password),hash(invite),now,ownerEmail()||'').first()
+  const pending=await db.prepare(`SELECT email FROM team WHERE invitation=? AND invite_until>? AND email!=? AND ${credential} IS NULL`).bind(hash(invite),now,ownerEmail()||'').first()
+  if(!pending)return error(410)
+  const auth=env.FIREBASE_API_KEY?await authenticate(pending.email,password,true):null
+  if(auth?.status)return error(auth.status)
+  const row=await db.prepare(`UPDATE team SET session=?,session_until=?,${credential}=?,invitation=NULL,invite_until=NULL WHERE invitation=? AND invite_until>? AND email=? AND ${credential} IS NULL RETURNING id`)
+   .bind(...args,auth?auth.localId:passwordHash(password),hash(invite),Date.now(),pending.email).first()
   if(!row)return error(410)
+ }else if(env.FIREBASE_API_KEY){
+  const auth=await authenticate(email,password)
+  if(auth.status)return error(auth.status)
+  const row=await db.prepare('UPDATE team SET session=?,session_until=? WHERE email=? AND firebase_uid=? AND (id!=? OR email=?) RETURNING id')
+   .bind(...args,email,auth.localId,ownerId,ownerEmail()||'').first()
+  if(!row)return error(401)
  }else{
   const owner=email===ownerEmail()
   const row=owner?await db.prepare('SELECT id,password FROM team WHERE id=?').bind(ownerId).first()

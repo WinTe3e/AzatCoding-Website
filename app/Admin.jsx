@@ -64,22 +64,24 @@ function Projects({list,reload,report}){
 const tabs={home:'Главная',tasks:'Задания',people:'Команда',access:'Вступление',leads:'Заявки с сайта',projects:'Проекты'}
 const statuses={open:'Открыта',doing:'В работе',done:'Завершена'}
 const date=value=>new Date(value+'T00:00:00').toLocaleDateString('ru-RU',{day:'numeric',month:'short',year:'numeric'})
-const errors={400:'Проверьте заполнение полей.',401:'Неверная почта или пароль.',403:'Нет доступа. Обновите страницу и войдите снова.',409:'Данные изменились. Обновите страницу.',410:'Ссылка устарела. Попросите администратора создать новую.',429:'Слишком много попыток. Повторите через минуту.'}
+const errors={503:'Сервис входа временно недоступен. Попробуйте ещё раз.',400:'Проверьте заполнение полей.',401:'Неверная почта или пароль.',403:'Нет доступа. Обновите страницу и войдите снова.',409:'Данные изменились. Обновите страницу.',410:'Ссылка устарела. Попросите администратора создать новую.',429:'Слишком много попыток. Повторите через минуту.'}
 async function request(url,data){
  const form=data instanceof FormData
  const res=await fetch(url,data?{method:'POST',headers:{'X-Azat':'1',...(!form&&{'Content-Type':'application/json'})},body:form?data:JSON.stringify(data)}:{cache:'no-store'})
   .catch(()=>{throw Error('Ошибка сети. Попробуйте ещё раз.')})
+ if(res.status===401&&data?.action==='activate')throw Error('Для этой почты уже есть аккаунт. Введите его пароль или восстановите доступ.')
  if(res.status===401&&data?.action==='changePassword')throw Error('Неверный текущий пароль.')
  if(!res.ok)throw Error(errors[res.status]||'Не удалось выполнить запрос. Попробуйте ещё раз.')
  return res.json()
 }
-function Entry({mode,setMode,invite,run,busy,error}){
- const login=mode==='login',activate=mode==='activate',waiting=mode==='waiting'
+function Entry({mode,setMode,invite,run,busy,error,firebase,report}){
+ const login=mode==='login',activate=mode==='activate',waiting=mode==='waiting',reset=mode==='reset'
  function submit(event){
   event.preventDefault()
   const data=Object.fromEntries(new FormData(event.currentTarget))
   run({action:mode,...data,invite},()=>{
-   if(mode==='request')setMode('waiting')
+   if(reset)setMode('sent')
+   else if(mode==='request')setMode('waiting')
    else location.replace('/admin')
   })
  }
@@ -88,17 +90,18 @@ function Entry({mode,setMode,invite,run,busy,error}){
    <Brand/>
    <div className="entryBody">
     <small>{waiting?<ClockIcon/>:<CodeXmlIcon/>}Команда Azat Coding</small>
-    <h1>{{login:'Вход в кабинет',request:'Запрос доступа',waiting:'Заявка отправлена',activate:'Создайте пароль'}[mode]}</h1>
-    {waiting?<p role="status">Дождитесь одобрения. Администратор передаст вам личную ссылку для создания пароля.</p>:<>
+    <h1>{{login:'Вход в кабинет',reset:'Восстановление пароля',sent:'Проверьте почту',request:'Запрос доступа',waiting:'Заявка отправлена',activate:'Создайте пароль'}[mode]}</h1>
+    {mode==='sent'?<p role="status">Если аккаунт существует, на почту придёт ссылка для смены пароля. Проверьте также папку «Спам».</p>:waiting?<p role="status">Дождитесь одобрения. Администратор передаст вам личную ссылку для создания пароля.</p>:<>
      {mode==='request'&&<p>Укажите имя и рабочую почту. Заявку рассмотрит администратор команды.</p>}
      <form key={mode} onSubmit={submit} method="post">
       {mode==='request'&&<label>Имя<input name="name" autoComplete="name" maxLength={100} required/></label>}
       {!activate&&<label>Email<input type="email" name="email" autoComplete={login?'username':'email'} placeholder="name@example.com" required maxLength={254}/></label>}
       {(login||activate)&&<label>{activate?'Пароль от 12 символов':'Пароль'}<input type="password" name="password" required minLength={activate?12:1} maxLength={256} autoComplete={activate?'new-password':'current-password'}/></label>}
       {error&&<p role="alert">{error}</p>}
-      <button className="btn" disabled={busy}>{busy?'Подождите…':login?'Войти':activate?'Сохранить и войти':'Отправить заявку'}<ArrowRightIcon size={19}/></button>
+      <button className="btn" disabled={busy}>{busy?'Подождите…':login?'Войти':reset?'Отправить ссылку':activate?'Сохранить и войти':'Отправить заявку'}<ArrowRightIcon size={19}/></button>
      </form>
     </>}
+    {login&&firebase&&<button type="button" className="plain" disabled={busy} onClick={()=>{report('');setMode('reset')}}>Забыли пароль?</button>}
     <a className="btn light" href={login?'/admin?request':'/admin'}>{login?'Запросить доступ':'Вернуться ко входу'}</a>
    </div>
   </div>
@@ -269,7 +272,7 @@ export default function Admin(){
   return ()=>{active=false}
  },[endpoint,user?.admin])
  if(!data)return <main className="wrap"><Skeleton type="rows"/></main>
- if(!user)return <Entry {...{mode,setMode,invite,run,busy,error}}/>
+ if(!user)return <Entry firebase={data.firebase} {...{mode,setMode,invite,run,busy,error,report}}/>
  async function navigate(next,filter=''){
   if(next===tab&&next==='projects')return
   setBusy(true);report('')
