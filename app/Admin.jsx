@@ -1,7 +1,8 @@
 'use client'
 import './admin.css'
-import {useEffect,useState} from 'react'
-import {ChevronDownIcon,ArrowRightIcon,ClockIcon,KeyRoundIcon,LogOutIcon,CodeXmlIcon} from 'lucide-react'
+import {useIsMobile} from '../hooks/use-mobile'
+import {useEffect,useRef,useState} from 'react'
+import {ChevronDownIcon,ArrowRightIcon,ClockIcon,KeyRoundIcon,LogOutIcon,CodeXmlIcon,LayoutDashboardIcon,ListChecksIcon,UsersIcon,UserPlusIcon,InboxIcon,FolderKanbanIcon,MenuIcon,XIcon,MoonIcon,GlobeIcon} from 'lucide-react'
 import {Photo,Skeleton,Brand} from './Studio'
 
 function PhotoFields({item}){
@@ -62,6 +63,44 @@ function Projects({list,reload,report}){
 }
 
 const tabs={home:'Главная',tasks:'Задания',people:'Команда',access:'Вступление',leads:'Заявки с сайта',projects:'Проекты'}
+const tabIcons={home:LayoutDashboardIcon,tasks:ListChecksIcon,people:UsersIcon,access:UserPlusIcon,leads:InboxIcon,projects:FolderKanbanIcon}
+function Sidebar({tab,navigate,admin,busy,pendingCount}){
+ const mobile=useIsMobile()
+ const drawer=useRef(null)
+ const [dark,setDark]=useState(()=>document.documentElement.dataset.theme!=='light')
+ function toggleTheme(){
+  const theme=dark?'light':'dark'
+  document.documentElement.dataset.theme=theme
+  setDark(!dark)
+  try{localStorage.setItem('azat-admin-theme',theme)}catch{}
+ }
+ const content=<div className="sideBody">
+  <div className="sideBrand"><Brand/>
+   {mobile&&<button className="workspaceIcon" aria-label="Закрыть меню" onClick={()=>drawer.current.close()}><XIcon/></button>}
+  </div>
+  <nav aria-label="Разделы кабинета">
+   {Object.entries(tabs).slice(0,admin?6:3).map(([id,title])=>{
+    const Icon=tabIcons[id]
+    return <button className="sideAction" key={id} aria-current={tab===id?'page':undefined} disabled={busy}
+     onClick={()=>{drawer.current?.close();navigate(id)}}>
+     <Icon size={20} aria-hidden="true"/>{title}
+     {id==='access'&&pendingCount>0&&<span className="sideCount">{pendingCount}</span>}
+    </button>
+   })}
+  </nav>
+  <div className="sideBottom">
+   <a className="sideAction" href="/"><GlobeIcon size={20} aria-hidden="true"/>На основной сайт</a>
+   <button className="sideAction" role="switch" aria-checked={dark} onClick={toggleTheme}>
+    <MoonIcon size={20} aria-hidden="true"/>Тёмная тема<span className="themeTrack" aria-hidden="true"/>
+   </button>
+  </div>
+ </div>
+ return mobile?<div className="mobileBar">
+  <button className="workspaceIcon" aria-label="Открыть меню" aria-haspopup="dialog" onClick={()=>drawer.current.showModal()}><MenuIcon/></button>
+  <Brand/>
+  <dialog className="sideDrawer" ref={drawer} aria-label="Меню кабинета" onClick={e=>{if(e.target===e.currentTarget)drawer.current.close()}}>{content}</dialog>
+ </div>:<aside className="sideBar">{content}</aside>
+}
 const statuses={open:'Открыта',doing:'В работе',done:'Завершена'}
 const date=value=>new Date(value+'T00:00:00').toLocaleDateString('ru-RU',{day:'numeric',month:'short',year:'numeric'})
 const errors={503:'Сервис входа временно недоступен. Попробуйте ещё раз.',400:'Проверьте заполнение полей.',401:'Неверная почта или пароль.',403:'Нет доступа. Обновите страницу и войдите снова.',409:'Данные изменились. Обновите страницу.',410:'Ссылка устарела. Попросите администратора создать новую.',429:'Слишком много попыток. Повторите через минуту.'}
@@ -283,17 +322,19 @@ export default function Admin(){
    else if(next!==tab)setItems(null)
    setTab(fresh.user?.admin||['home','tasks','people','password'].includes(next)?next:'home')
    setMember(fresh.members?.some(m=>m.id===filter)?filter:'')
+   if(next!==tab)window.scrollTo(0,0)
   }catch(e){report(e.message)}
   finally{setBusy(false)}
  }
- return <main className="workspace wrap">
-  <div className="workspaceTop"><Brand/><span>{user.name}</span>
-   <button className="btn light passwordButton" disabled={busy} onClick={()=>navigate('password')} aria-label="Сменить пароль" title="Сменить пароль"><KeyRoundIcon size={18}/><span>Сменить пароль</span></button>
-   <button className="btn light" disabled={busy} onClick={()=>run({action:'logout'},()=>location.replace('/admin'))}><LogOutIcon size={17}/>Выйти</button>
-  </div>
-  <div className="tabs">{Object.entries(tabs).slice(0,user.admin?6:3).map(([id,title])=>
-   <button key={id} aria-pressed={tab===id} disabled={busy} onClick={()=>navigate(id)}>{title}{id==='access'&&pendingCount?' · '+pendingCount:''}</button>)}</div>
-  <h1>{tab==='password'?'Сменить пароль':tabs[tab]}</h1>
+ return <div className="workspace">
+  <Sidebar {...{tab,navigate,busy,pendingCount}} admin={user.admin}/>
+  <main className="workspaceMain">
+   <div className="workspaceTop">
+    <h1>{tab==='password'?'Сменить пароль':tabs[tab]}</h1>
+    <div className="workspaceUser"><b>{user.name}</b><span>{user.owner?'Владелец':user.admin?'Администратор':'Участник'}</span></div>
+    <button className="workspaceIcon passwordButton" disabled={busy} onClick={()=>navigate('password')} aria-label="Сменить пароль" title="Сменить пароль"><KeyRoundIcon size={19}/></button>
+    <button className="workspaceIcon" disabled={busy} onClick={()=>run({action:'logout'},()=>location.replace('/admin'))} aria-label="Выйти" title="Выйти"><LogOutIcon size={19}/></button>
+   </div>
   {error&&<p role="alert">{error}</p>}
   <fieldset disabled={busy}>
    {tab==='password'&&<PasswordForm email={user.email} run={run} report={report}/>}
@@ -303,5 +344,6 @@ export default function Admin(){
    {user.admin&&tab==='access'&&<Access pending={data.pending} run={run}/>}
    {user.admin&&endpoint&&(!items?!error&&<Skeleton type="rows"/>:tab==='leads'?<Leads leads={items}/>:<Projects list={items} reload={async()=>setItems(await request('/api'))} report={report}/>)}
   </fieldset>
- </main>
+  </main>
+ </div>
 }

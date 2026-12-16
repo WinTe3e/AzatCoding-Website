@@ -10,12 +10,36 @@
 .entryBody .btn{width:100%}
 .entry .btn,.workspace .btn{gap:10px}
 .entry [role=alert],.workspace [role=alert]{position:static;border-radius:12px;margin:0 0 12px}
-.workspace.wrap{max-width:1120px;padding-bottom:70px}
-.workspaceTop{display:flex;align-items:center;gap:16px;padding:24px 0;border-bottom:1px solid var(--line)}
-.workspaceTop .brand{margin-right:auto;white-space:nowrap}
+.workspace{display:grid;grid-template-columns:clamp(240px,20vw,288px) minmax(0,1fr);min-height:100dvh}
+.workspaceMain{container-type:inline-size;width:100%;max-width:1220px;margin-inline:auto;padding:0 clamp(26px,4vw,64px) 70px;min-width:0}
+.workspaceTop,.mobileBar,.sideBrand{display:flex;align-items:center;gap:10px}
+.workspaceTop{padding:30px 0;margin-bottom:34px;border-bottom:1px solid var(--line)}
+.workspace h1{margin:0 auto 0 0;font-size:clamp(32px,3.4vw,48px)}
+.workspaceUser{display:grid;text-align:right;margin-right:8px;max-width:30%}
+.workspaceUser span{color:var(--quiet);font-size:14px}
+.workspaceIcon{flex:none;width:42px;height:42px;display:grid;place-items:center;background:var(--surface);border:1px solid var(--line);border-radius:50%;color:var(--ink);cursor:pointer}
+.workspaceIcon:hover,.sideAction:hover{background:var(--hover);color:var(--ink)}
+.sideBar{position:sticky;top:0;height:100dvh;border-right:1px solid var(--line)}
+.sideBody{display:flex;flex-direction:column;padding:0 16px 20px;height:100%;overflow-y:auto;overscroll-behavior:contain;background:var(--paper)}
+.sideBrand{justify-content:space-between;padding:28px 12px 36px}
+.sideBrand .brand{font-size:22px;white-space:nowrap}
+.sideBrand .brand img{width:38px}
+.sideBody nav{display:grid;gap:6px;padding-bottom:28px}
+.sideAction{width:100%;min-height:48px;display:flex;align-items:center;gap:13px;border:0;border-radius:12px;background:transparent;color:var(--quiet);font:600 16px Manrope,Arial,sans-serif;letter-spacing:-.03em;text-align:left;padding:10px 14px;cursor:pointer}
+.sideAction[aria-current]{color:var(--active);background:var(--wash);font-weight:750}
+.sideAction svg{flex:none;stroke-width:1.8}
+.sideAction:nth-child(4){margin-top:16px}
+.sideCount{margin-left:auto;border-radius:20px;min-width:23px;padding:2px 6px;font-size:13px;background:var(--orange);color:#18100b;text-align:center}
+.sideBottom{margin-top:auto;border-top:1px solid var(--line);padding-top:14px}
+.themeTrack{margin-left:auto;flex:none;width:36px;padding:3px;border-radius:16px;background:var(--dim)}
+.themeTrack:before{content:'';display:block;width:15px;height:15px;background:white;border-radius:50%}
+[aria-checked=true] .themeTrack{background:var(--orange)}
+[aria-checked=true] .themeTrack:before{transform:translateX(15px);background:#18100b}
+.mobileBar{position:sticky;top:0;z-index:1;background:var(--paper);padding:14px 5%;border-bottom:1px solid var(--line)}
+.sideDrawer{inset:0 auto 0 0;width:min(320px,92vw);height:100dvh;max-width:none;max-height:none;padding:0;margin:0;background:var(--paper);color:inherit;border:0}
+.sideDrawer::backdrop{background:#0009}
+body:has(.sideDrawer[open]){overflow:hidden}
 .workspace .btn{height:44px;padding:0 18px;font-size:15px}
-.workspace .tabs{display:flex;flex-wrap:wrap;margin:24px 0 38px}
-.workspace h1{font-size:clamp(38px,5vw,56px);margin:0 0 28px}
 .workspace h2{font-size:clamp(25px,3vw,32px);margin:34px 0 20px}
 .workspace h3{font-size:22px;margin:14px 0}
 .workspace fieldset{border:0;padding:0;min-width:0;margin:0}
@@ -45,11 +69,22 @@ button.taskRow:hover{background:var(--surface)}
 .person p,.workItem p{margin:6px 0}
 .person>label{grid-column:1/-1}
 .person .actions{flex-wrap:wrap}
-@media(max-width:680px){
- .workspaceTop .passwordButton{width:44px;padding:0;flex-shrink:0}
- .passwordButton span,.workspaceTop>span,.taskRow:first-child{display:none}
- .workspaceTop{gap:8px;padding-block:18px}
- .workspace .tabs{margin:18px 0 28px}
+@media(max-width:1000px){
+ .workspaceUser{display:none}
+}
+@media(max-width:767px){
+ .workspace{display:block}
+ .workspaceMain{padding-inline:5%}
+ .workspaceTop{gap:6px;padding:22px 0;margin:0 0 20px;border:0}
+ .sideBrand{padding:14px 0 24px 10px}
+ .sideBottom{padding-bottom:env(safe-area-inset-bottom)}
+ .workspace h1{font-size:clamp(26px,7vw,34px)}
+}
+@container (max-width:720px){
+ .taskRow{grid-template-columns:1.1fr 1.55fr 1fr 118px;gap:12px}
+}
+@container (max-width:610px){
+ .taskRow:first-child{display:none}
  .taskRow{grid-template-columns:1fr auto;gap:10px}
  .taskRow b{grid-column:1/-1;grid-row:1}
  .taskRow .state{grid-column:2;grid-row:2/4}
