@@ -11,9 +11,10 @@ const equal=(a,b)=>timingSafeEqual(Buffer.from(hash(a)),Buffer.from(hash(b)))
 const ownerEmail=()=>env.ADMIN_EMAIL?.trim().toLowerCase()
 const ownerId='owner'
 const hour=3600000
+const sessionDuration=56*hour
 const reply=(data,status=200,headers={})=>Response.json(data,{status,headers:{'Cache-Control':'no-store',...headers}})
 const error=status=>reply({},status)
-const cookie=(req,value)=>({'Set-Cookie':`azat_session=${value}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${value?28800:0}${new URL(req.url).protocol==='https:'?'; Secure':''}`})
+const cookie=(req,value)=>({'Set-Cookie':`azat_session=${value}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${value?sessionDuration/1000:0}${new URL(req.url).protocol==='https:'?'; Secure':''}`})
 function matches(row,password){
  if(row?.id===ownerId&&!row.password)return !!env.ADMIN_KEY&&equal(password,env.ADMIN_KEY)
  const candidate=passwordHash(password,row?.password?.split(':')[0])
@@ -150,7 +151,7 @@ export async function team(req){
   }
   const session=token()
   const updated=await db.prepare(`UPDATE team SET ${credential}=?,session=?,session_until=? WHERE id=? AND session=? AND ${credential} IS ? RETURNING id`)
-   .bind(next,hash(session),now+8*hour,user.id,sessionHash(req),row.password).first()
+   .bind(next,hash(session),now+sessionDuration,user.id,sessionHash(req),row.password).first()
   return updated?reply({},200,cookie(req,session)):error(409)
  }
  const email=typeof data.email==='string'?data.email.trim().toLowerCase():''
@@ -173,7 +174,7 @@ export async function team(req){
  }
  if(typeof password!=='string'||!password||password.length>256)return error(400)
  const session=token()
- const args=[hash(session),now+8*hour]
+ const args=[hash(session),now+sessionDuration]
  if(action==='activate'){
   if(password.length<12||typeof invite!=='string'||!/^[a-f0-9]{64}$/.test(invite))return error(400)
   const pending=await db.prepare(`SELECT email FROM team WHERE invitation=? AND invite_until>? AND email!=? AND ${credential} IS NULL`).bind(hash(invite),now,ownerEmail()||'').first()

@@ -2,7 +2,7 @@
 import './admin.css'
 import {useIsMobile} from '../hooks/use-mobile'
 import {useEffect,useRef,useState} from 'react'
-import {ChevronDownIcon,ArrowRightIcon,ClockIcon,KeyRoundIcon,LogOutIcon,CodeXmlIcon,LayoutDashboardIcon,ListChecksIcon,UsersIcon,UserPlusIcon,InboxIcon,FolderKanbanIcon,MenuIcon,XIcon,MoonIcon,GlobeIcon} from 'lucide-react'
+import {CalendarDaysIcon,ChevronRightIcon,CopyIcon,UserRoundIcon,PlusIcon,PencilIcon,ArrowRightIcon,ClockIcon,KeyRoundIcon,LogOutIcon,CodeXmlIcon,LayoutDashboardIcon,ListChecksIcon,UsersIcon,UserPlusIcon,InboxIcon,FolderKanbanIcon,MenuIcon,XIcon,MoonIcon,GlobeIcon} from 'lucide-react'
 import {Photo,Skeleton,Brand} from './Studio'
 
 function PhotoFields({item}){
@@ -17,9 +17,9 @@ function PhotoFields({item}){
  const accept="image/jpeg,image/webp,image/png"
  return <>
  <label>{item?'Заменить обложку':'Обложка'} (до 8 МБ)<input type="file" accept={accept} required={!item} name="image" onChange={preview(setCover)}/></label>
- <label>Обложка на главной и в списке проектов<span className="select-field"><select name="crop" value={crop} onChange={e=>setCrop(e.target.value)}>
+ <label>Обложка на главной и в списке проектов<select name="crop" value={crop} onChange={e=>setCrop(e.target.value)}>
  {Object.entries({center:'По центру',top:'По верхнему краю',bottom:'По нижнему краю',left:'По левому краю',right:'По правому краю',contain:'Целиком без обрезки'}).map(([value,label])=><option key={value} value={value}>{label}</option>)}
- </select><ChevronDownIcon aria-hidden="true" size={19}/></span></label>
+ </select></label>
  {image&&<Photo src={image} crop={crop} alt="Предпросмотр обложки"/>}
  <label>Полное фото на странице проекта (до 8 МБ)<input type="file" accept={accept} name="fullImage" disabled={useCover} onChange={preview(setFull)}/></label>
  {item?.fullImage?<label><input type="checkbox" name="useCover" checked={useCover} onChange={e=>setUseCover(e.target.checked)}/> Удалить отдельное фото и показывать обложку целиком</label>:<span>Если не выбрать файл, покажем обложку целиком.</span>}
@@ -28,7 +28,11 @@ function PhotoFields({item}){
 }
 
 function Leads({leads}){
- return <> <h3>Заявки ({leads.length})</h3>{leads.map(l=><article key={l.id}><div>{l.name}<p>{l.contact}</p>{l.date} UTC</div><div>{l.category}<p>{l.brief}</p></div></article>)}{!leads.length&&<p>Пока нет заявок от клиентов.</p>}</>
+ if(!leads.length)return <p>Пока нет заявок от клиентов.</p>
+ return <div className="leadList">{leads.map(l=><article key={l.id} className="lead">
+  <div><b>{l.name}</b><p>{l.contact}</p><time>{l.date} UTC</time></div>
+  <div><b>{l.category}</b><p>{l.brief}</p></div>
+ </article>)}</div>
 }
 function Projects({list,reload,report}){
  const [busy,setBusy]=useState(false),[published,setPublished]=useState(0)
@@ -42,23 +46,25 @@ function Projects({list,reload,report}){
   try{
    await request('/api',data)
    if(kind==='project'){form.reset();setPublished(n=>n+1)}
-   if(kind==='photos')form.closest('details').open=false
+   if(kind!=='delete')form.closest('details').open=false
    await reload()
   }catch(e){report(e.message)}
   finally{setBusy(false)}
  }
  const submit=label=><button className="btn" disabled={busy}>{busy?'Подождите…':label}</button>
  return <>
- <h3>Добавить проект</h3><form onSubmit={send}><input type="hidden" name="kind" value="project"/>
+ <details className="newProject"><summary className="btn"><PlusIcon size={18} aria-hidden="true"/>Добавить проект</summary>
+ <form onSubmit={send}><input type="hidden" name="kind" value="project"/>
  <label>Название<input required name="name" maxLength={100}/></label><label>Тип проекта<input required name="category" maxLength={120}/></label>
  <PhotoFields key={published}/>
- {Object.entries({brief:'Задача',solution:'Решение',result:'Результат'}).map(([k,v])=><label key={k}>{v}<textarea name={k} required maxLength={4000}/></label>)}{submit('Опубликовать проект')}</form>
+ {Object.entries({brief:'Задача',solution:'Решение',result:'Результат'}).map(([k,v])=><label key={k}>{v}<textarea name={k} required maxLength={4000}/></label>)}{submit('Опубликовать проект')}</form></details>
  {busy&&list&&<Skeleton type="rows"/>}
  <div hidden={busy&&!!list}>
- {(!list.length?<p>Пока нет опубликованных проектов.</p>:list.map(item=><article key={item.id}><div><a href={'/'+item.id}>{item.name}</a>
+ {(!list.length?<p>Пока нет опубликованных проектов.</p>:list.map(item=><article className="projectRow" key={item.id}>
+ <a className="projectLink" href={'/'+item.id}><Photo src={'/api?image='+item.image} alt="" crop={item.crop}/><span><b>{item.name}</b><span>{item.category}</span></span></a>
  <details><summary>Обложка и полное фото</summary><form onSubmit={send}><input type="hidden" name="kind" value="photos"/><input type="hidden" name="id" value={item.id}/>
  <PhotoFields key={item.image+item.fullImage+item.crop} item={item}/>{submit('Сохранить фото')}</form></details>
- </div><form onSubmit={send}><input type="hidden" name="kind" value="delete"/><input type="hidden" name="id" value={item.id}/>{submit('Удалить')}</form></article>))}</div>
+ <form className="deleteProject" onSubmit={send}><input type="hidden" name="kind" value="delete"/><input type="hidden" name="id" value={item.id}/><button className="plain" disabled={busy}>Удалить</button></form></article>))}</div>
  </>
 }
 
@@ -146,70 +152,94 @@ function Entry({mode,setMode,invite,run,busy,error,firebase,report}){
   </div>
  </main>
 }
-function Home({tasks,people,openTask}){
- const open=tasks.filter(t=>t.status!=='done'),done=tasks.length-open.length
- const percent=tasks.length?Math.round(done/tasks.length*100):0
- return <>
-  <div className="progressBox">
-   <div><h2>Прогресс команды</h2><span>Открыто {open.length} · Завершено {done} из {tasks.length}</span></div>
-   <strong>{percent}%</strong>
-   <progress aria-label="Завершено задач" max={tasks.length||1} value={done}/>
-  </div>
-  <h2>Открытые задачи</h2>
-  {!open.length?<p>Нет открытых задач.</p>:<div className="taskTable">
-   <div className="taskRow"><span>Исполнитель</span><span>Задача</span><span>Дедлайн</span><span>Статус</span></div>
-   {open.map(t=><button className="taskRow" key={t.id} onClick={()=>openTask(t.member)}>
-    <span>{people[t.member]?.name||'Без исполнителя'}</span><b>{t.title}</b><time dateTime={t.deadline}>{date(t.deadline)}</time><span className={'state '+t.status}>{statuses[t.status]}</span>
-   </button>)}
-  </div>}
- </>
+function TaskCard({task,name,onOpen}){
+ return <button type="button" className="taskCard" aria-haspopup="dialog" onClick={onOpen}>
+  <span className="taskLine"><span className={'state '+task.status}>{statuses[task.status]}</span><ChevronRightIcon size={20} aria-hidden="true"/></span>
+  <b>{task.title}</b>
+  <span className="taskMeta">
+   <span><UserRoundIcon size={16} aria-hidden="true"/>{name}</span>
+   <time dateTime={task.deadline}><CalendarDaysIcon size={16} aria-hidden="true"/>До {date(task.deadline)}</time>
+  </span>
+ </button>
 }
-function TaskForm({members,task,run,member}){
+function TaskForm({members,task,run,member,close}){
  function submit(event){
   event.preventDefault()
-  const form=event.currentTarget
-  run({action:'task',id:task?.id,...Object.fromEntries(new FormData(form))},()=>{
-   form.closest('details').open=false
-   if(!task)form.reset()
-  })
+  const fields=Object.fromEntries(new FormData(event.currentTarget))
+  run({action:'task',id:task?.id,...fields},close)
  }
- return <details>
-  <summary>{task?'Изменить':'+ Новая задача'}</summary>
-  <form onSubmit={submit}>
-   <label>Название<input name="title" required maxLength={160} defaultValue={task?.title}/></label>
-   <label>Описание<textarea name="details" maxLength={4000} defaultValue={task?.details}/></label>
-   <label>Исполнитель<select name="member" defaultValue={task?.member||member} required><option value="" disabled>Выберите участника</option>
-    {members.map(m=><option key={m.id} value={m.id}>{m.name}</option>)}
-   </select></label>
-   <label>Дедлайн<input type="date" name="deadline" required defaultValue={task?.deadline}/></label>
-   <button className="btn">Сохранить</button>
-  </form>
- </details>
-}
-function Tasks({data,member,setMember,run}){
- const {members,user,tasks}=data
- const people=members.filter(m=>!member||m.id===member)
- return <>
-  <div className="taskTools"><label>Исполнитель<select value={member} onChange={e=>setMember(e.target.value)}>
-   <option value="">Вся команда</option>
-   {members.map(m=><option value={m.id} key={m.id}>{m.name}</option>)}
+ return <form onSubmit={submit}>
+  <label>Название<input name="title" required maxLength={160} defaultValue={task?.title}/></label>
+  <label>Описание<textarea name="details" maxLength={4000} defaultValue={task?.details}/></label>
+  <label>Исполнитель<select name="member" defaultValue={task?.member||member} required><option value="" disabled>Выберите участника</option>
+   {members.map(m=><option key={m.id} value={m.id}>{m.name}</option>)}
   </select></label>
-  {user.admin&&<TaskForm key={member} members={members} run={run} member={member}/>}</div>
-  {people.map(m=>{
-   const items=tasks.filter(t=>t.member===m.id)
-   return <div className="taskGroup" key={m.id}>
-    <h2>{m.name}</h2>
-    {!items.length&&<p>Задач пока нет.</p>}
-    {items.map(t=><div className="workItem" key={t.id}>
-     <div><time dateTime={t.deadline}>До {date(t.deadline)}</time><h3>{t.title}</h3><p>{t.details}</p></div>
-     {user.admin||user.id===m.id?<label>Статус<select value={t.status} onChange={e=>run({action:'status',id:t.id,status:e.target.value})}>
-      {Object.entries(statuses).map(([id,name])=><option key={id} value={id}>{name}</option>)}
-     </select></label>:<span className={'state '+t.status}>{statuses[t.status]}</span>}
-     {user.admin&&<><TaskForm members={members} task={t} run={run}/>
-      <button className="plain" onClick={()=>confirm('Удалить задачу «'+t.title+'»?')&&run({action:'deleteTask',id:t.id})}>Удалить</button></>}
-    </div>)}
+  <label>Дедлайн<input type="date" name="deadline" required defaultValue={task?.deadline}/></label>
+  <button className="btn">Сохранить</button>
+ </form>
+}
+function TaskDialog({data,task,member,run,close,busy,error}){
+ const dialog=useRef(null)
+ const [editing,setEditing]=useState(!task)
+ const {members,user}=data
+ const assignee=members.find(m=>m.id===task?.member)
+ useEffect(()=>{dialog.current.showModal()},[])
+ function dismiss(){dialog.current.close()}
+ return <dialog className="taskDialog" ref={dialog} aria-labelledby="task-title" onClose={close}
+  onCancel={e=>{if(busy)e.preventDefault()}} onClick={e=>{if(!busy&&e.target===e.currentTarget)dismiss()}}>
+  <div className="taskBody">
+   <div className="taskLine">
+    <h2 id="task-title">{editing?(task?'Изменить задачу':'Новая задача'):task.title}</h2>
+    <button className="workspaceIcon" aria-label="Закрыть" disabled={busy} onClick={dismiss}><XIcon size={20}/></button>
    </div>
-  })}
+   {error&&<p role="alert">{error}</p>}
+   <fieldset disabled={busy}>
+    {editing?<TaskForm members={members} task={task} member={member} run={run} close={dismiss}/>:<>
+     <dl>
+      <div><dt>Исполнитель</dt><dd>{assignee?.name||'Без исполнителя'}</dd></div>
+      <div><dt>Дедлайн</dt><dd><time dateTime={task.deadline}>{date(task.deadline)}</time></dd></div>
+      <div><dt id="task-status">Статус</dt><dd>
+       {user.admin||user.id===task.member?<select aria-labelledby="task-status" value={task.status} onChange={e=>run({action:'status',id:task.id,status:e.target.value})}>
+        {Object.entries(statuses).map(([id,name])=><option key={id} value={id}>{name}</option>)}
+       </select>:<span className={'state '+task.status}>{statuses[task.status]}</span>}
+      </dd></div>
+     </dl>
+     <h3>Описание</h3>
+     <p className="taskText">{task.details||'Описание не добавлено.'}</p>
+     {user.admin&&<div className="taskLine">
+      <button className="btn light" onClick={()=>{setEditing(true);dialog.current.scrollTop=0}}><PencilIcon size={16} aria-hidden="true"/>Изменить</button>
+      <button className="plain" onClick={()=>confirm('Удалить задачу «'+task.title+'»?')&&run({action:'deleteTask',id:task.id},dismiss)}>Удалить</button>
+     </div>}
+    </>}
+   </fieldset>
+  </div>
+ </dialog>
+}
+function Tasks({data,home,run,busy,error,report}){
+ const [member,setMember]=useState(''),[selected,select]=useState(null)
+ const {members,user,tasks}=data
+ const people=Object.fromEntries(members.map(m=>[m.id,m.name]))
+ const visible=tasks.filter(t=>home?t.status!=='done':!member||t.member===member)
+ const done=home?tasks.length-visible.length:0
+ const current=tasks.find(t=>t.id===selected)
+ function open(id){report('');select(id)}
+ return <>
+  {home?<><div className="progressBox">
+   <div><h2>Прогресс команды</h2><span>Открыто {visible.length} · Завершено {done} из {tasks.length}</span></div>
+   <strong>{tasks.length?Math.round(done/tasks.length*100):0}%</strong>
+   <progress aria-label="Завершено задач" max={tasks.length||1} value={done}/>
+  </div>
+  <h2>Открытые задачи</h2></>:<div className="taskTools">
+   <label>Исполнитель<select value={member} onChange={e=>setMember(e.target.value)}>
+    <option value="">Вся команда</option>
+    {members.map(m=><option value={m.id} key={m.id}>{m.name}</option>)}
+   </select></label>
+   {user.admin&&<button className="btn" aria-haspopup="dialog" onClick={()=>open('new')}><PlusIcon size={18} aria-hidden="true"/>Новая задача</button>}
+  </div>}
+  {!visible.length?<p>{home?'Нет открытых задач.':'Задач пока нет.'}</p>:<div className="taskCards">
+   {visible.map(t=><TaskCard key={t.id} task={t} name={people[t.member]||'Без исполнителя'} onOpen={()=>open(t.id)}/>)}
+  </div>}
+  {(current||selected==='new')&&<TaskDialog {...{data,member,run,busy,error}} task={current} close={()=>open(null)}/>}
  </>
 }
 
@@ -227,7 +257,7 @@ function People({data,run}){
   {groups.map(d=><div className="teamGroup" key={d}>
    <h2>{d||'Без отдела'}</h2>
    {members.filter(m=>m.department===d).map(m=><div key={m.id} className="person">
-    <div><b>{m.name}</b>{!!m.admin&&<span className="state">Администратор</span>}<p>{m.job||'Должность не указана'}</p>{m.email&&<span>{m.email}</span>}</div>
+    <div><div className="personName"><b>{m.name}</b>{!!m.admin&&<span className="state">{m.id==='owner'?'Владелец':'Администратор'}</span>}</div><p>{m.job||'Должность не указана'}</p>{m.email&&<span>{m.email}</span>}</div>
     {(user.owner||user.admin&&!m.admin)&&<details>
      <summary>Редактировать</summary>
      <form onSubmit={e=>update(e,m.id)}>
@@ -245,6 +275,13 @@ function People({data,run}){
 }
 function Access({pending,run}){
  const [link,setLink]=useState(null)
+ async function copy(){
+  const input=document.getElementById('invite-link')
+  try{
+   await navigator.clipboard.writeText(input.value)
+   setLink(current=>current?.url===input.value?{...current,copied:true}:current)
+  }catch{input.focus();input.select()}
+ }
  return <>
   <p>{pending.length?'Проверьте имя и почту. После одобрения отправьте одноразовую ссылку лично участнику.':'Заявок на вступление пока нет.'}</p>
   {pending.map(m=><div key={m.id} className="person">
@@ -253,7 +290,11 @@ function Access({pending,run}){
     <button className="btn" onClick={()=>run({action:'approve',id:m.id},result=>setLink({id:m.id,url:location.origin+'/admin#invite='+result.invitation}))}>{m.invite_until>Date.now()?'Новая ссылка':'Одобрить'}</button>
     <button className="btn light" onClick={()=>confirm('Отклонить заявку и отменить приглашение?')&&run({action:'remove',id:m.id})}>Отклонить</button>
    </div>
-   {link?.id===m.id&&<label>Ссылка для {m.email} действует 24 часа. Скопируйте её сейчас.<input readOnly value={link.url} onFocus={e=>e.target.select()}/></label>}
+   {link?.id===m.id&&<div className="inviteLink">
+    <label htmlFor="invite-link">Ссылка для {m.email} действует 24 часа</label>
+    <input id="invite-link" readOnly value={link.url} onFocus={e=>e.target.select()}/>
+    <button className="btn light" onClick={copy}><CopyIcon size={16} aria-hidden="true"/><span aria-live="polite">{link.copied?'Скопировано':'Скопировать'}</span></button>
+   </div>}
   </div>)}
  </>
 }
@@ -281,7 +322,7 @@ function PasswordForm({email,run,report}){
  </form>
 }
 export default function Admin(){
- const [data,setData]=useState(null),[tab,setTab]=useState('home'),[member,setMember]=useState('')
+ const [data,setData]=useState(null),[tab,setTab]=useState('home')
  const [mode,setMode]=useState('login'),[invite,setInvite]=useState('')
  const [busy,setBusy]=useState(false),[error,report]=useState(''),[items,setItems]=useState(null)
  const user=data?.user
@@ -312,7 +353,7 @@ export default function Admin(){
  },[endpoint,user?.admin])
  if(!data)return <main className="wrap"><Skeleton type="rows"/></main>
  if(!user)return <Entry firebase={data.firebase} {...{mode,setMode,invite,run,busy,error,report}}/>
- async function navigate(next,filter=''){
+ async function navigate(next){
   if(next===tab&&next==='projects')return
   setBusy(true);report('')
   try{
@@ -321,7 +362,6 @@ export default function Admin(){
    if(next===tab&&next==='leads')setItems(await request('/api?leads'))
    else if(next!==tab)setItems(null)
    setTab(fresh.user?.admin||['home','tasks','people','password'].includes(next)?next:'home')
-   setMember(fresh.members?.some(m=>m.id===filter)?filter:'')
    if(next!==tab)window.scrollTo(0,0)
   }catch(e){report(e.message)}
   finally{setBusy(false)}
@@ -338,8 +378,7 @@ export default function Admin(){
   {error&&<p role="alert">{error}</p>}
   <fieldset disabled={busy}>
    {tab==='password'&&<PasswordForm email={user.email} run={run} report={report}/>}
-   {tab==='home'&&<Home tasks={data.tasks} people={Object.fromEntries(data.members.map(m=>[m.id,m]))} openTask={id=>navigate('tasks',id)}/>}
-   {tab==='tasks'&&<Tasks {...{data,member,setMember,run}}/>}
+   {(tab==='home'||tab==='tasks')&&<Tasks key={tab} home={tab==='home'} {...{data,run,busy,error,report}}/>}
    {tab==='people'&&<People {...{data,run}}/>}
    {user.admin&&tab==='access'&&<Access pending={data.pending} run={run}/>}
    {user.admin&&endpoint&&(!items?!error&&<Skeleton type="rows"/>:tab==='leads'?<Leads leads={items}/>:<Projects list={items} reload={async()=>setItems(await request('/api'))} report={report}/>)}

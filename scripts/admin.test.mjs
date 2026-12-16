@@ -20,6 +20,7 @@ function setup(t,options={}){
   assert.equal(response.status,200)
   const cookie=response.headers.get('set-cookie')
   assert.match(cookie,/HttpOnly/)
+  assert.match(cookie,/Max-Age=201600;/)
   return cookie.split(';')[0]
  }
  const dashboard=async cookie=>(await get(cookie)).json()
@@ -44,6 +45,8 @@ test('team invitations, task permissions and client privacy in the built worker'
  assert.equal((await dashboard(initial)).user,null)
  assert.equal((await dashboard(rotated)).user.owner,true)
  const db=await worker.getD1Database('DB')
+ const expires=await db.prepare("SELECT session_until FROM team WHERE id='owner'").first('session_until')
+ assert.ok(Math.abs(expires-Date.now()-56*3600000)<10000)
  const stored=await db.prepare("SELECT password FROM team WHERE id='owner'").first('password')
  assert.match(stored,/^[a-f0-9]{64}:[a-f0-9]{64}$/)
  assert.ok(!JSON.stringify(await dashboard(rotated)).includes(stored))

@@ -17,7 +17,7 @@
 .workspace h1{margin:0 auto 0 0;font-size:clamp(32px,3.4vw,48px)}
 .workspaceUser{display:grid;text-align:right;margin-right:8px;max-width:30%}
 .workspaceUser span{color:var(--quiet);font-size:14px}
-.workspaceIcon{flex:none;width:42px;height:42px;display:grid;place-items:center;background:var(--surface);border:1px solid var(--line);border-radius:50%;color:var(--ink);cursor:pointer}
+.workspaceIcon{flex:none;width:44px;height:44px;display:grid;place-items:center;background:var(--surface);border:1px solid var(--line);border-radius:50%;color:var(--ink);cursor:pointer}
 .workspaceIcon:hover,.sideAction:hover{background:var(--hover);color:var(--ink)}
 .sideBar{position:sticky;top:0;height:100dvh;border-right:1px solid var(--line)}
 .sideBody{display:flex;flex-direction:column;padding:0 16px 20px;height:100%;overflow-y:auto;overscroll-behavior:contain;background:var(--paper)}
@@ -37,38 +37,105 @@
 [aria-checked=true] .themeTrack:before{transform:translateX(15px);background:#18100b}
 .mobileBar{position:sticky;top:0;z-index:1;background:var(--paper);padding:14px 5%;border-bottom:1px solid var(--line)}
 .sideDrawer{inset:0 auto 0 0;width:min(320px,92vw);height:100dvh;max-width:none;max-height:none;padding:0;margin:0;background:var(--paper);color:inherit;border:0}
-.sideDrawer::backdrop{background:#0009}
-body:has(.sideDrawer[open]){overflow:hidden}
-.workspace .btn{height:44px;padding:0 18px;font-size:15px}
+.sideDrawer::backdrop,.taskDialog::backdrop{background:#0009}
+body:has(.workspace dialog[open]){overflow:hidden}
+.workspace .btn{min-height:44px;height:auto;padding:10px 18px;font-size:15px;text-align:center}
+.workspace :is(input,textarea,select),.entry input{min-width:0;max-width:100%}
+.workspace input[type=file]{padding:10px}
+.workspace input::file-selector-button{border:0;border-radius:8px;padding:8px 10px;background:var(--hover);color:var(--ink);font:inherit;cursor:pointer}
+.workspace input[type=checkbox]{accent-color:var(--orange);width:18px;height:18px;vertical-align:middle}
+.workspace textarea{resize:vertical}
+.workspace :is(form,details,article,.person)>*{min-width:0}
+.workspace button:disabled{cursor:wait}
+.workspace :is(summary,.plain),.entry .plain{min-height:44px}
+.workspace :is(button,a,summary,input,select,textarea){scroll-margin-block:84px 20px}
 .workspace h2{font-size:clamp(25px,3vw,32px);margin:34px 0 20px}
 .workspace h3{font-size:22px;margin:14px 0}
 .workspace fieldset{border:0;padding:0;min-width:0;margin:0}
 .progressBox{display:grid;grid-template-columns:1fr auto;align-items:center;gap:22px;background:var(--surface)}
 .progressBox h2{margin:0 0 12px}
 .progressBox strong{font-size:clamp(34px,5vw,58px);letter-spacing:-.055em}
-.progressBox span,.taskRow:first-child,.workspace time,.person div>span:not(.state){color:var(--quiet);font-size:14px}
+.progressBox span,.person div>span:not(.state){color:var(--quiet);font-size:14px}
 .progressBox progress{grid-column:1/-1;width:100%;height:10px;appearance:none;accent-color:var(--orange);border:none;border-radius:20px;overflow:hidden;background:var(--line)}
 .progressBox progress::-webkit-progress-bar{background:transparent}
 .progressBox progress::-webkit-progress-value{background:var(--orange);border-radius:20px}
-.taskRow,.person,.workItem{display:grid;align-items:center;gap:16px;border:0;border-bottom:1px solid var(--line);padding:20px 0;grid-template-columns:1fr 2fr 1fr 140px}
-button.taskRow,.plain{width:100%;font:inherit;text-align:left;color:inherit;background:none;cursor:pointer}
-button.taskRow:hover{background:var(--surface)}
+.taskTools,.taskLine,.taskMeta,.taskMeta>*{display:flex;align-items:center;gap:12px}
+.taskTools,.taskLine,.taskMeta{justify-content:space-between}
+.taskTools{align-items:end;margin-bottom:24px;flex-wrap:wrap}
+.taskTools label{width:min(100%,300px)}
+.workspace .taskTools select{padding-block:10px}
+.taskCards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.taskCard{display:flex;flex-direction:column;gap:17px;min-width:0;padding:22px;border-radius:18px;border:1px solid var(--line);color:var(--ink);background:var(--surface);font:inherit;text-align:left;cursor:pointer;overflow-wrap:anywhere}
+.taskCard:hover,.taskCard:focus-visible{border-color:var(--active)}
+.taskCard .taskLine,.taskMeta{width:100%;color:var(--quiet)}
+.taskCard:hover .taskLine>svg{color:var(--active)}
+.taskCard b{max-width:100%;font-size:21px;line-height:1.35;letter-spacing:-.04em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.taskMeta{margin-top:auto;border-top:1px solid var(--line);padding-top:16px;flex-wrap:wrap;font-size:14px;gap:10px}
+.taskMeta>*{gap:7px;min-width:0}
+.taskMeta svg{flex:none}
+.taskCard .state{display:inline-flex;align-items:center;gap:8px;font-weight:650}
+.taskCard .state:before{content:'';width:7px;height:7px;border-radius:50%;background:currentColor}
+.taskCard .state.open{background:var(--hover);color:var(--ink)}
+.taskDialog{width:min(600px,94vw);max-width:none;max-height:90dvh;overscroll-behavior:contain;border:1px solid var(--line);background:var(--paper);color:var(--ink);border-radius:22px;padding:0}
+.taskBody{padding:0 clamp(18px,4vw,32px) clamp(18px,4vw,32px);overflow-wrap:anywhere}
+.taskBody .taskLine:has(.plain){padding-top:16px;border-top:1px solid var(--line)}
+.taskBody>.taskLine{position:sticky;top:0;z-index:1;background:var(--paper);align-items:flex-start;padding:20px 0 16px}
+.taskBody h2{margin:3px 0 0;line-height:1.2;min-width:0}
+.taskBody h3{font-size:18px;margin:24px 0 10px}
+.taskBody dl{display:grid;gap:18px;border-block:1px solid var(--line);padding:20px 0;margin:0}
+.taskBody dl>div{display:grid;grid-template-columns:35% 1fr;gap:12px;align-items:center}
+.taskBody dt{color:var(--quiet);font-size:14px}
+.taskBody dd{margin:0;min-width:0;font-weight:650}
+.taskBody select[aria-labelledby]{width:100%;max-width:190px;margin:0;padding:10px 12px}
+.taskBody .taskText{white-space:pre-wrap;color:var(--ink);line-height:1.6}
+.taskBody form{margin-bottom:0}
+.leadList{display:grid;gap:14px}
+.workspace .lead{grid-template-columns:minmax(0,2fr) minmax(0,3fr);border:1px solid var(--line);border-radius:16px;padding:22px;background:var(--surface)}
+.lead p{margin-top:6px}
+.lead time,.projectLink span span{display:block;color:var(--quiet);font-size:14px;margin-top:10px}
+.workspace .newProject{margin:0 0 26px}
+.workspace .newProject summary{width:fit-content;border-color:transparent}
+.workspace .newProject summary svg{display:block;position:static;translate:none}
+.workspace summary:not(.btn){font-size:16px;font-weight:650;border:0;width:fit-content}
+.newProject[open] svg{transform:rotate(45deg)}
+.workspace .projectRow{padding:18px 0;align-items:center;grid-template-columns:minmax(0,1fr) auto;gap:6px 16px}
+.projectLink{display:flex;gap:16px;align-items:center;min-width:0}
+.projectLink .cover{width:92px;flex:none;border-radius:10px}
+.projectLink span span{margin-top:4px}
+.projectRow details{grid-row:2;grid-column:1/-1}
+.deleteProject{margin:0;grid-column:2;grid-row:1}
+.deleteProject .plain,.taskBody .plain{color:var(--quiet)}
+.deleteProject .plain:hover,.taskBody .plain:hover{color:var(--active)}
 .state{width:fit-content;border-radius:18px;padding:5px 12px;font-size:14px;background:var(--surface)}
 .state.doing,.person .state{color:var(--active);background:var(--wash)}
-.person .state{display:inline-block;margin-left:10px}
+.personName{display:flex;gap:6px 10px;align-items:center;flex-wrap:wrap}
+.person .state{font-size:13px}
 .state.done{background:#23af7222;color:#38c588}
 [data-theme=light] .state.done{color:#126340}
-.taskTools,.workItem,.person{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}
-.taskTools>label,.workItem>label{width:min(100%,300px)}
+.person{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:18px;align-items:start;border-top:1px solid var(--line);padding:20px 0}
+.person:has(details[open]){grid-template-columns:minmax(0,2fr) minmax(0,3fr)}
+.person .actions{flex-wrap:wrap}
+.workspace .person .btn{font-size:15px}
+.inviteLink{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center}
+.inviteLink label{grid-column:1/-1}
+.workspace .inviteLink input{margin:0}
 .workspace select{appearance:auto;padding-right:10px}
-.workspace summary,.plain{color:var(--active);cursor:pointer;padding:10px 0}
+.workspace summary:not(.btn),.plain{color:var(--active);cursor:pointer;padding:10px 0}
 .workspace details form{margin-top:14px}
 .workspace form{grid-template-columns:minmax(0,1fr)}
-.plain{border:0;color:var(--quiet);width:fit-content}
+.plain{border:0;color:var(--quiet);width:fit-content;font:inherit;background:none;cursor:pointer}
 .plain:hover{color:var(--active)}
-.person p,.workItem p{margin:6px 0}
-.person>label{grid-column:1/-1}
-.person .actions{flex-wrap:wrap}
+.person p{margin:6px 0}
+@media(max-height:750px){
+ .sideBrand{padding-block:18px 24px}
+ .sideBody nav{gap:3px;padding-bottom:16px}
+ .sideAction{min-height:44px}
+ .workspaceTop{padding-block:20px;margin-bottom:24px}
+ .progressBox{padding:24px;gap:14px}
+ .entryBox .brand{margin-bottom:18px}
+ .entry{padding-block:18px}
+ .entryBody{padding-block:22px}
+}
 @media(max-width:1000px){
  .workspaceUser{display:none}
 }
@@ -81,13 +148,39 @@ button.taskRow:hover{background:var(--surface)}
  .workspace h1{font-size:clamp(26px,7vw,34px)}
 }
 @container (max-width:720px){
- .taskRow{grid-template-columns:1.1fr 1.55fr 1fr 118px;gap:12px}
+ .taskCards{grid-template-columns:minmax(0,1fr)}
+ .taskCard{gap:14px;padding:18px}
 }
 @container (max-width:610px){
- .taskRow:first-child{display:none}
- .taskRow{grid-template-columns:1fr auto;gap:10px}
- .taskRow b{grid-column:1/-1;grid-row:1}
- .taskRow .state{grid-column:2;grid-row:2/4}
- .taskTools,.workItem,.person{grid-template-columns:minmax(0,1fr);gap:10px}
+ .person,.person:has(details[open]),.workspace .lead{grid-template-columns:minmax(0,1fr);gap:12px}
+ .workspace .lead{padding:18px}
+ .taskTools label{flex:1 1 190px;min-width:0}
+ .workspace .projectRow{grid-template-columns:minmax(0,1fr) auto}
+ .projectLink{grid-column:1/-1;gap:12px}
+ .projectLink .cover{width:74px}
+ .projectRow details{grid-column:1}
+ .projectRow details[open]{grid-column:1/-1}
+ .projectRow:has(details[open]) .deleteProject{grid-row:3;grid-column:1/-1;justify-self:start}
+ .deleteProject{grid-row:2;justify-self:end}
  .progressBox{gap:12px;padding:18px}
+}
+@container (max-width:400px){
+ .taskTools,.inviteLink{display:grid;grid-template-columns:minmax(0,1fr)}
+ .taskTools label,.workspace form>.btn{width:100%}
+ .taskCard b{font-size:19px}
+ .workspace .newProject summary{width:100%}
+ .person .actions .btn{flex:1 1 auto}
+}
+@media(max-width:480px){
+ .entryBody h1{font-size:clamp(26px,7.6vw,34px)}
+ .entryBody{padding-inline:18px}
+ .entryBody .btn{padding-inline:12px}
+ .taskDialog{width:100%;margin:auto 0 0;max-height:94dvh;border-radius:22px 22px 0 0}
+ .taskBody{padding-bottom:calc(20px + env(safe-area-inset-bottom))}
+ .taskBody h2{font-size:23px}
+ .taskBody dl>div{grid-template-columns:100px minmax(0,1fr)}
+ .taskBody .taskLine{gap:8px}
+ .taskBody input[type=date]{min-height:50px}
+ .taskBody form{gap:14px}
+ .taskBody textarea{min-height:96px}
 }
