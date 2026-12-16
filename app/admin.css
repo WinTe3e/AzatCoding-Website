@@ -46,7 +46,8 @@ button.taskRow:hover{background:var(--surface)}
 .person>label{grid-column:1/-1}
 .person .actions{flex-wrap:wrap}
 @media(max-width:680px){
- .workspaceTop>span,.taskRow:first-child{display:none}
+ .workspaceTop .passwordButton{width:44px;padding:0;flex-shrink:0}
+ .passwordButton span,.workspaceTop>span,.taskRow:first-child{display:none}
  .workspaceTop{gap:8px;padding-block:18px}
  .workspace .tabs{margin:18px 0 28px}
  .taskRow{grid-template-columns:1fr auto;gap:10px}

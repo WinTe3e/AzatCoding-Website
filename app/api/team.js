@@ -1,5 +1,6 @@
 import {env} from 'cloudflare:workers'
-import {createHash,randomBytes,scryptSync,timingSafeEqual} from 'node:crypto'
+import {createHash,randomBytes,timingSafeEqual} from 'node:crypto'
+import {passwordHash} from './password.js'
 import schema from '../../drizzle/0002.sql?raw'
 
 const hash=value=>createHash('sha256').update(value).digest('hex')
@@ -11,7 +12,11 @@ const hour=3600000
 const reply=(data,status=200,headers={})=>Response.json(data,{status,headers:{'Cache-Control':'no-store',...headers}})
 const error=status=>reply({},status)
 const cookie=(req,value)=>({'Set-Cookie':`azat_session=${value}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${value?28800:0}${new URL(req.url).protocol==='https:'?'; Secure':''}`})
-const passwordHash=(password,salt=token())=>salt+':'+scryptSync(password,salt,32,{N:32768,r:8,p:3,maxmem:64*1024*1024}).toString('hex')
+function matches(row,password){
+ if(row?.id===ownerId&&!row.password)return !!env.ADMIN_KEY&&equal(password,env.ADMIN_KEY)
+ const candidate=passwordHash(password,row?.password?.split(':')[0])
+ return !!row?.password&&equal(row.password,candidate)
+}
 let ready=false
 async function database(){
  if(!ready){
@@ -20,19 +25,27 @@ async function database(){
  }
  return env.DB
 }
-async function current(req){
+function sessionHash(req){
  const value=req.headers.get('cookie')?.match(/(?:^|;\s*)azat_session=([a-f0-9]{64})(?:;|$)/)?.[1]
- if(!value)return null
+ return value?hash(value):null
+}
+async function current(req){
+ const session=sessionHash(req)
+ if(!session)return null
  const db=await database()
- const row=await db.prepare('SELECT id,name,email,admin FROM team WHERE session=? AND session_until>?').bind(hash(value),Date.now()).first()
+ const row=await db.prepare('SELECT id,name,email,admin FROM team WHERE session=? AND session_until>?').bind(session,Date.now()).first()
  if(!row)return null
  const owner=row.id===ownerId
- if(owner&&(!env.ADMIN_KEY||row.email!==ownerEmail()))return null
+ if(owner&&row.email!==ownerEmail())return null
  return {...row,owner,admin:owner||!!row.admin}
 }
 export async function authorized(req){
  const auth=req.headers.get('authorization')
- if(auth)return !!env.ADMIN_KEY&&equal(auth,'Bearer '+env.ADMIN_KEY)
+ if(auth){
+  if(!env.ADMIN_KEY||!equal(auth,'Bearer '+env.ADMIN_KEY))return false
+  const db=await database()
+  return !await db.prepare('SELECT id FROM team WHERE id=? AND password IS NOT NULL').bind(ownerId).first()
+ }
  if(req.method==='POST'&&!req.headers.has('X-Azat'))return false
  return !!(await current(req))?.admin
 }
@@ -104,16 +117,27 @@ export async function team(req){
  const db=await database()
  const now=Date.now()
  if(action==='logout'){
-  const user=await current(req)
-  if(user)await db.prepare('UPDATE team SET session=NULL WHERE id=?').bind(user.id).run()
+  await db.prepare('UPDATE team SET session=NULL,session_until=NULL WHERE session=?').bind(sessionHash(req)).run()
   return reply({},200,cookie(req,''))
  }
- if(!['request','login','activate'].includes(action))return manage(req,data,db)
+ if(!['request','login','activate','changePassword'].includes(action))return manage(req,data,db)
  const ip=hash(req.headers.get('CF-Connecting-IP')||'local')
  await db.prepare('DELETE FROM team_limits WHERE expires<=?').bind(now).run()
  const limit=await db.prepare(`INSERT INTO team_limits VALUES(?,1,?) ON CONFLICT(ip)
   DO UPDATE SET attempts=attempts+1 RETURNING attempts`).bind(ip,now+60000).first()
  if(limit.attempts>15)return error(429)
+ if(action==='changePassword'){
+  const user=await current(req)
+  if(!user)return error(403)
+  const old=data.currentPassword
+  if(typeof old!=='string'||!old||old.length>256||typeof password!=='string'||password.length<12||password.length>256||password===old)return error(400)
+  const row=await db.prepare('SELECT id,password FROM team WHERE id=?').bind(user.id).first()
+  if(!matches(row,old))return error(401)
+  const session=token()
+  const updated=await db.prepare('UPDATE team SET password=?,session=?,session_until=? WHERE id=? AND session=? AND password IS ? RETURNING id')
+   .bind(passwordHash(password),hash(session),now+8*hour,user.id,sessionHash(req),row.password).first()
+  return updated?reply({},200,cookie(req,session)):error(409)
+ }
  const email=typeof data.email==='string'?data.email.trim().toLowerCase():''
  if(action!=='activate'&&(email.length>254||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)))return error(400)
  if(action==='request'){
@@ -131,15 +155,19 @@ export async function team(req){
   const row=await db.prepare('UPDATE team SET session=?, session_until=?, password=?, invitation=NULL, invite_until=NULL WHERE invitation=? AND invite_until>? AND email!=? RETURNING id')
    .bind(...args,passwordHash(password),hash(invite),now,ownerEmail()||'').first()
   if(!row)return error(410)
- }else if(email===ownerEmail()){
-  if(!env.ADMIN_KEY||!equal(password,env.ADMIN_KEY))return error(401)
-  await db.prepare(`INSERT INTO team(id,name,email,admin,session,session_until) VALUES('owner',?,?,1,?,?)
-   ON CONFLICT(id) DO UPDATE SET email=excluded.email,session=excluded.session,session_until=excluded.session_until`).bind(env.ADMIN_NAME||'Администратор',email,...args).run()
  }else{
-  const row=await db.prepare('SELECT id,password FROM team WHERE email=? AND password IS NOT NULL').bind(email).first()
-  const candidate=passwordHash(password,row?.password.split(':')[0])
-  if(!row||!equal(row.password,candidate))return error(401)
-  await db.prepare('UPDATE team SET session=?,session_until=? WHERE id=?').bind(...args,row.id).run()
+  const owner=email===ownerEmail()
+  const row=owner?await db.prepare('SELECT id,password FROM team WHERE id=?').bind(ownerId).first()
+   :await db.prepare('SELECT id,password FROM team WHERE email=? AND id!=?').bind(email,ownerId).first()
+  if(!matches(owner&&!row?{id:ownerId}:row,password))return error(401)
+  if(owner&&!row){
+   await db.prepare("INSERT INTO team(id,name,email,admin,session,session_until) VALUES('owner',?,?,1,?,?)")
+    .bind(env.ADMIN_NAME||'Администратор',email,...args).run()
+  }else{
+   const updated=await db.prepare('UPDATE team SET email=?,session=?,session_until=? WHERE id=? AND password IS ? RETURNING id')
+    .bind(email,...args,row.id,row.password).first()
+   if(!updated)return error(401)
+  }
  }
  return reply({},200,cookie(req,session))
 }

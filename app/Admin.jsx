@@ -1,7 +1,7 @@
 'use client'
 import './admin.css'
 import {useEffect,useState} from 'react'
-import {ChevronDownIcon,ArrowRightIcon,ClockIcon,LogOutIcon,CodeXmlIcon} from 'lucide-react'
+import {ChevronDownIcon,ArrowRightIcon,ClockIcon,KeyRoundIcon,LogOutIcon,CodeXmlIcon} from 'lucide-react'
 import {Photo,Skeleton,Brand} from './Studio'
 
 function PhotoFields({item}){
@@ -69,6 +69,7 @@ async function request(url,data){
  const form=data instanceof FormData
  const res=await fetch(url,data?{method:'POST',headers:{'X-Azat':'1',...(!form&&{'Content-Type':'application/json'})},body:form?data:JSON.stringify(data)}:{cache:'no-store'})
   .catch(()=>{throw Error('Ошибка сети. Попробуйте ещё раз.')})
+ if(res.status===401&&data?.action==='changePassword')throw Error('Неверный текущий пароль.')
  if(!res.ok)throw Error(errors[res.status]||'Не удалось выполнить запрос. Попробуйте ещё раз.')
  return res.json()
 }
@@ -214,6 +215,29 @@ function Access({pending,run}){
   </div>)}
  </>
 }
+function PasswordForm({email,run,report}){
+ const [saved,setSaved]=useState(false)
+ function submit(event){
+  event.preventDefault()
+  setSaved(false)
+  const form=event.currentTarget
+  const {currentPassword,password,confirm}=Object.fromEntries(new FormData(form))
+  if(password!==confirm)return report('Новые пароли не совпадают.')
+  if(password===currentPassword)return report('Новый пароль должен отличаться от текущего.')
+  run({action:'changePassword',currentPassword,password},()=>{
+   form.reset()
+   setSaved(true)
+  })
+ }
+ return <form method="post" onSubmit={submit} onInput={()=>setSaved(false)}>
+  <label>Email<input type="email" autoComplete="username" readOnly value={email}/></label>
+  <label>Текущий пароль<input type="password" autoComplete="current-password" name="currentPassword" required maxLength={256}/></label>
+  <label>Новый пароль от 12 символов<input type="password" autoComplete="new-password" name="password" required minLength={12} maxLength={256}/></label>
+  <label>Повторите новый пароль<input type="password" autoComplete="new-password" name="confirm" required minLength={12} maxLength={256}/></label>
+  <button className="btn">Сохранить пароль</button>
+  {saved&&<p role="status">Пароль изменён. При следующем входе используйте новый пароль.</p>}
+ </form>
+}
 export default function Admin(){
  const [data,setData]=useState(null),[tab,setTab]=useState('home'),[member,setMember]=useState('')
  const [mode,setMode]=useState('login'),[invite,setInvite]=useState('')
@@ -233,7 +257,7 @@ export default function Admin(){
   try{
    const result=await request('/api?team',payload)
    after?.(result)
-   if(user&&payload.action!=='logout')setData(await request('/api?team'))
+   if(user&&!['logout','changePassword'].includes(payload.action))setData(await request('/api?team'))
   }catch(e){report(e.message)}
   finally{setBusy(false)}
  }
@@ -254,20 +278,22 @@ export default function Admin(){
    setData(fresh)
    if(next===tab&&next==='leads')setItems(await request('/api?leads'))
    else if(next!==tab)setItems(null)
-   setTab(fresh.user?.admin||['home','tasks','people'].includes(next)?next:'home')
+   setTab(fresh.user?.admin||['home','tasks','people','password'].includes(next)?next:'home')
    setMember(fresh.members?.some(m=>m.id===filter)?filter:'')
   }catch(e){report(e.message)}
   finally{setBusy(false)}
  }
  return <main className="workspace wrap">
   <div className="workspaceTop"><Brand/><span>{user.name}</span>
+   <button className="btn light passwordButton" disabled={busy} onClick={()=>navigate('password')} aria-label="Сменить пароль" title="Сменить пароль"><KeyRoundIcon size={18}/><span>Сменить пароль</span></button>
    <button className="btn light" disabled={busy} onClick={()=>run({action:'logout'},()=>location.replace('/admin'))}><LogOutIcon size={17}/>Выйти</button>
   </div>
   <div className="tabs">{Object.entries(tabs).slice(0,user.admin?6:3).map(([id,title])=>
    <button key={id} aria-pressed={tab===id} disabled={busy} onClick={()=>navigate(id)}>{title}{id==='access'&&pendingCount?' · '+pendingCount:''}</button>)}</div>
-  <h1>{tabs[tab]}</h1>
+  <h1>{tab==='password'?'Сменить пароль':tabs[tab]}</h1>
   {error&&<p role="alert">{error}</p>}
   <fieldset disabled={busy}>
+   {tab==='password'&&<PasswordForm email={user.email} run={run} report={report}/>}
    {tab==='home'&&<Home tasks={data.tasks} people={Object.fromEntries(data.members.map(m=>[m.id,m]))} openTask={id=>navigate('tasks',id)}/>}
    {tab==='tasks'&&<Tasks {...{data,member,setMember,run}}/>}
    {tab==='people'&&<People {...{data,run}}/>}
