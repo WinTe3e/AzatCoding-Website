@@ -1,15 +1,6 @@
 import {env} from 'cloudflare:workers'
-import schema from '../../drizzle/0001.sql?raw'
+import {database,project} from '../database'
 import {authorized,team} from './team.js'
-
-let initialized=false
-async function database(){
- if(!initialized){
-  await env.DB.prepare(schema).run()
-  initialized=true
- }
- return env.DB
-}
 
 const reply=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store'}})
 export async function GET(req){
@@ -24,11 +15,11 @@ export async function GET(req){
  }
  const leads=q.has('leads')
  if(leads&&!await authorized(req))return reply({},403)
- const db=await database()
  if(!leads&&q.has('project')){
-  const row=await db.prepare("SELECT * FROM entries WHERE kind='project' AND id=?").bind(q.get('project')).first()
-  return reply(row?[{...JSON.parse(row.data),id:row.id,date:row.created}]:[])
+  const item=await project(q.get('project'))
+  return reply(item?[item]:[])
  }
+ const db=await database()
  if(!leads&&(q.has('featured')||q.has('cards'))){
   const rows=await db.prepare("SELECT id,data FROM entries WHERE kind='project' ORDER BY created DESC LIMIT ?").bind(q.has('featured')?2:-1).all()
   return reply(rows.results.map(row=>{

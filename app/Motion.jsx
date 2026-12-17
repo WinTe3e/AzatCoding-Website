@@ -80,8 +80,8 @@ function Illustration({index}){
  {index===3&&<div className="typebox">Aa<MousePointer2Icon size="1em" fill="currentColor"/></div>}
  </div></div>
 }
-export function Services(){
- return <section className="services"><h2>Что мы <em><Decode>создаём</Decode></em></h2>
+export function Services({standalone}){
+ return <section className="services">{standalone?<h1>Услуги веб-студии</h1>:<h2>Что мы <em><Decode>создаём</Decode></em></h2>}
  {cards.map(([title,body,result,scope],index)=><div className="service" key={title}>
  <div className="serviceText"><h3>{title}</h3><p>{body}</p><a className="btn" href={'/'+slugs[index]}>Подробнее об услуге</a>
  <div className="spec"><div><span>Результат</span>{result}</div><div><span>Состав работ</span>{scope}</div></div></div>

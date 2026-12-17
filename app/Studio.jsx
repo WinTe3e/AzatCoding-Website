@@ -4,9 +4,9 @@ import Decode from './Decode'
 import {useEffect,useState} from 'react'
 import {Lab,Needs,FAQ,needs} from './Story'
 import {useMotion,Motion,Services,Banner} from './Motion'
-import {directions,Detail,Playground,Footer} from './Explore'
+import {directions,Detail,Footer} from './Explore'
 import Wave from './Wave'
-const pages={projects:'Проекты',services:'Услуги',process:'Как работаем',demo:'Демо',about:'О студии'}
+const pages={projects:'Проекты',services:'Услуги',process:'Как работаем',about:'О студии'}
 const services=[
  ['Сайты','Для тех, кто хочет показать продукт и получать заявки. Соберём лендинг или корпоративный сайт, подключим аналитику и передачу обращений в CRM.'],
  ['Интернет-магазины','Спроектируем путь от поиска товара до оплаты. Настроим каталог, фильтры, корзину и управление заказами.'],
@@ -29,9 +29,8 @@ export function Photo({src,crop,alt,full=false,priority=false}){
 export function Skeleton({type}){
  const cards=type==='cards'
  return <div className={'skeleton '+(cards?'grid':type)} role="status" aria-label="Загрузка" aria-busy="true">
- {Array.from({length:type==='detail'?1:2},(_,i)=><div key={i} aria-hidden="true">
+ {Array.from({length:2},(_,i)=><div key={i} aria-hidden="true">
  {cards&&<div className="cover"/>}<div className="placeholder-title"/><div className="placeholder-text"/>
- {type==='detail'&&<div className="cover"/>}
  </div>)}
  </div>
 }
@@ -40,10 +39,9 @@ function Rows({items}){
 }
 const Action=()=> <a className="btn" href="/contact">Обсудить проект</a>
 export function Brand(){return <a className="brand" href="/"><img src="/favicon.svg" alt=""/>azat coding</a>}
-export default function Studio({page}){
+export default function Studio({page,chosen}){
  const home=page==='home'
- const detail=!home&&!Object.hasOwn(pages,page)&&!Object.hasOwn(directions,page)&&page!=='contact'
- const url=home?'/api?featured':page==='projects'?'/api?cards':detail?'/api?project='+encodeURIComponent(page):null
+ const url=home?'/api?featured':page==='projects'?'/api?cards':null
  const [list,setList]=useState(null),[loadError,setLoadError]=useState(false),[error,setError]=useState('')
  const [busy,setBusy]=useState(false),[done,setDone]=useState(false)
  const [motion,toggleMotion]=useMotion()
@@ -64,11 +62,10 @@ export default function Studio({page}){
   }catch{setError('Не удалось отправить заявку. Проверьте поля и попробуйте ещё раз.')}
   finally{setBusy(false)}
  }
- const chosen=detail&&list?.[0]
  const pending=loadError?<p role="alert">Не удалось загрузить проекты. <button className="btn light" onClick={reload}>Повторить</button></p>
-  :!list?<Skeleton type={detail?'detail':'cards'}/>:null
+  :!list?<Skeleton type="cards"/>:null
  function gallery(){
-  return <section><div className="heading"><h2>{home?'Избранные проекты':'Все работы'}</h2>{home&&<a href="/projects">Все проекты</a>}</div>
+  return <section><div className="heading">{home?<h2>Избранные проекты</h2>:<h1>Наши проекты</h1>}{home&&<a href="/projects">Все проекты</a>}</div>
   {pending||(!list.length?<p>Пока нет опубликованных проектов.</p>:
   <div className="grid">{list.map((item,i)=><a href={'/'+item.id} key={item.id}><Photo priority={!home&&i<2} src={'/api?image='+item.image} crop={item.crop} alt={item.name}/><h3>{item.name}</h3><p className="teaser">{item.brief}</p><p>{item.category}</p></a>)}</div>)}</section>
  }
@@ -97,14 +94,13 @@ export default function Studio({page}){
   </div>
  </header>
  {home&&<div className="hero"><div className="wrap"><div className="intro"><small><CodeXmlIcon aria-hidden="true" size={21}/><Decode>Студия веб-разработки</Decode></small><h1>Сайты и сервисы<br/><em><Decode>для бизнеса</Decode></em></h1>
- <p>Помогаем компаниям принимать заказы онлайн, автоматизировать рутину и запускать новые продукты.</p>
+ <p>Создаём сайты и интернет-магазины для бизнеса в Казахстане. Разрабатываем CRM и личные кабинеты для работы с клиентами.</p>
  <div className="actions"><Action/><a className="btn light" href="/projects">Смотреть проекты</a></div></div><Wave enabled={motion}/></div></div>}
  <main className="wrap">
- {home&&<>{gallery()}<Services/><Needs/><section className="split"><h2>Проверьте <em><Decode>сами</Decode></em></h2><div><p>Проведите заявку через CRM или распределите бюджет между участниками проекта.</p><a className="btn light" href="/demo">Открыть демо</a></div></section><Lab/><section className="split"><div><h2>Что произойдёт <em><Decode>после заявки?</Decode></em></h2><a className="btn light" href="/process">Все этапы разработки</a></div><div><h3>Начнём с одного примера</h3><p>Допустим, покупатель пишет в WhatsApp, чтобы узнать, есть ли товар. Разберём, где хранится информация об остатках и как менеджер проверяет наличие.</p><h3>Определим первую версию</h3><p>Если достаточно показать наличие и передать заказ менеджеру, начнём с каталога. Оплату и доставку оценим отдельно, чтобы вы могли выбрать, что запускать сейчас.</p></div></section><FAQ/></>}
- {page==='demo'&&<Playground/>}
+ {home&&<>{gallery()}<Services/><Needs/><Lab/><section className="split"><div><h2>Что произойдёт <em><Decode>после заявки?</Decode></em></h2><a className="btn light" href="/process">Все этапы разработки</a></div><div><h3>Начнём с одного примера</h3><p>Допустим, покупатель пишет в WhatsApp, чтобы узнать, есть ли товар. Разберём, где хранится информация об остатках и как менеджер проверяет наличие.</p><h3>Определим первую версию</h3><p>Если достаточно показать наличие и передать заказ менеджеру, начнём с каталога. Оплату и доставку оценим отдельно, чтобы вы могли выбрать, что запускать сейчас.</p></div></section><FAQ/></>}
  {Object.hasOwn(directions,page)&&<Detail slug={page}/>}
  {page==='projects'&&<>{gallery()}<Lab/></>}
- {page==='services'&&<><Services/><Needs/></>}
+ {page==='services'&&<><Services standalone/><Needs/></>}
  {page==='process'&&<Lab/>}
  {page==='process'&&<section><h1>{pages[page]}</h1><Rows items={page==='process'?steps:services}/></section>}
  {page==='about'&&<section><h1>О студии</h1><div className="story"><h2>Мы — <em><Decode>Azat Coding</Decode></em></h2><p>Мы собрались в Казахстане, чтобы вместе проектировать и разрабатывать сайты для бизнеса. Начали с простой задачи — помочь человеку разобраться в услуге и отправить заявку прямо в привычный для компании WhatsApp.</p><h3>От одной страницы к целому сервису</h3><p>После заявки у команды начинается своя работа. Кто ответит клиенту? Где посмотреть статус заказа? Как понять, какие обращения приводят к продаже? Так в круг наших задач вошли CRM, дашборды и личные кабинеты.</p><h3>Как работаем сегодня</h3><p>Начинаем с разговора о вашем процессе. Дизайнер и разработчик вместе разбирают задачу, чтобы ещё до первого макета понять, какие данные и интеграции понадобятся.</p><a className="btn light" href="/process">Как работаем</a></div></section>}
@@ -117,7 +113,6 @@ export default function Studio({page}){
  <label>Что нужно сделать?<span className="select-field"><select name="category" value={service} onChange={e=>selectService(e.target.value)}>{services.map(([s])=><option key={s}>{s}</option>)}<option>Нужна консультация</option></select><ChevronDownIcon aria-hidden="true" size={19}/></span></label>
  <label>О проекте<textarea required name="brief" maxLength={4000} placeholder="Задача, желаемые сроки и бюджет"/></label>
  <label><input required type="checkbox"/> Согласен на обработку данных для ответа на заявку</label>{submit('Отправить заявку')}</form>}</section>}
- {detail&&!chosen&&<section>{pending||<><h2>Проект не найден</h2><a href="/projects">Все проекты</a></>}</section>}
  {error&&<p role="alert">{error}</p>}
  {page!=='contact'&&<Banner/>}
  </main><Footer motion={motion} toggleMotion={toggleMotion} pages={pages} Brand={Brand}/></>
