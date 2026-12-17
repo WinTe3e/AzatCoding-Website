@@ -1,3 +1,4 @@
+import {sections} from '../app/admin-tabs.mjs'
 import assert from 'node:assert/strict'
 import {globSync,readFileSync,writeFileSync} from 'node:fs'
 import {Miniflare} from 'miniflare'
@@ -12,7 +13,7 @@ const worker=new Miniflare({
  cf:false
 })
 try{
- for(const page of ['','projects','services','process','about','contact','demo','websites','commerce','systems','design','admin']){
+ for(const page of ['','projects','services','process','about','contact','demo','websites','commerce','systems','design','admin',...sections.map(id=>'admin-'+id)]){
   const response=await worker.dispatchFetch('https://example.org/'+page)
   assert.equal(response.status,200)
   const html=await response.text()

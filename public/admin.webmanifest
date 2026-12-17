@@ -1,0 +1,11 @@
+{
+ "name":"Azat Coding",
+ "short_name":"Azat Coding",
+ "start_url":"/admin",
+ "scope":"/",
+ "display":"standalone",
+ "icons":[
+  {"src":"/azat-192.png","sizes":"192x192","type":"image/png"},
+  {"src":"/azat-512.png","sizes":"512x512","type":"image/png"}
+ ]
+}

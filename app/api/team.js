@@ -1,4 +1,5 @@
-import {env} from 'cloudflare:workers'
+import {initPush,notify,subscribe} from './push.js'
+import {env,waitUntil} from 'cloudflare:workers'
 import {createHash,randomBytes,timingSafeEqual} from 'node:crypto'
 import {passwordHash} from './password.js'
 import {authenticate,updatePassword,resetPassword} from './firebase.js'
@@ -20,13 +21,21 @@ function matches(row,password){
  const candidate=passwordHash(password,row?.password?.split(':')[0])
  return !!row?.password&&equal(row.password,candidate)
 }
-let ready=false
+let vapid,ready=false
 async function database(){
  if(!ready){
   for(const sql of schema.split(';'))if(sql.trim())await env.DB.prepare(sql).run()
   if(env.FIREBASE_API_KEY&&!await env.DB.prepare("SELECT name FROM pragma_table_info('team') WHERE name='firebase_uid'").first()){
    await env.DB.prepare(migration).run()
   }
+  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS task_info (
+   task TEXT PRIMARY KEY REFERENCES tasks(id) ON DELETE CASCADE,
+   assignees TEXT NOT NULL, private INTEGER NOT NULL)`).run()
+  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS mentions (
+   task TEXT REFERENCES tasks(id) ON DELETE CASCADE,
+   recipient TEXT REFERENCES team(id) ON DELETE CASCADE,
+   unread INTEGER DEFAULT 1, PRIMARY KEY(task,recipient))`).run()
+  vapid=await initPush(env.DB)
   ready=true
  }
  return env.DB
@@ -63,30 +72,68 @@ async function dashboard(req){
  if(!user)return reply(env.FIREBASE_API_KEY?{user:null,firebase:true}:{user:null})
  const db=env.DB
  const members=await db.prepare(`SELECT id,name,job,department,admin${user.admin?',email':''} FROM team WHERE ${active} ORDER BY department,name`).all()
- const tasks=await db.prepare('SELECT * FROM tasks ORDER BY deadline,title').all()
+ const tasks=await db.prepare(`SELECT t.*,i.assignees,COALESCE(i.private,0) AS private,m.unread
+  FROM tasks t LEFT JOIN task_info i ON i.task=t.id
+  LEFT JOIN mentions m ON m.task=t.id AND m.recipient=?
+  WHERE ? OR COALESCE(i.private,0)=0 ORDER BY deadline,title`).bind(user.id,Number(user.admin)).all()
+ for(const task of tasks.results)task.assignees=task.assignees?JSON.parse(task.assignees):[task.member]
  const pending=user.admin?await db.prepare(`SELECT id,name,email,created,invite_until FROM team WHERE NOT ${active} ORDER BY created DESC`).all():null
- return reply({user,members:members.results,tasks:tasks.results,pending:pending?.results})
+ return reply({user,pushKey:vapid.publicKey,members:members.results,tasks:tasks.results,pending:pending?.results})
 }
 async function manage(req,data,db){
  const user=await current(req)
  if(!user)return error(403)
  const {action,id,status,member,deadline}=data
  if(id!==undefined&&typeof id!=='string')return error(400)
+ if(action==='subscribe')return await subscribe(db,user.id,data.subscription)?reply({}):error(400)
+ if(action==='unsubscribe'||action==='device'){
+  if(typeof data.endpoint!=='string')return error(400)
+  const sql=action==='device'?'SELECT 1 FROM devices':'DELETE FROM devices'
+  const result=await db.prepare(sql+' WHERE endpoint=? AND member=?').bind(data.endpoint,user.id).all()
+  return reply({enabled:!!result.results.length})
+ }
+ if(action==='read'&&id){
+  await db.prepare('UPDATE mentions SET unread=0 WHERE task=? AND recipient=?').bind(id,user.id).run()
+  return reply({})
+ }
  if(action==='status'){
   if(!id||!['open','doing','done'].includes(status))return error(400)
-  const row=await db.prepare('UPDATE tasks SET status=? WHERE id=? AND (member=? OR ?=1) RETURNING id')
+  const row=await db.prepare(`UPDATE tasks SET status=? WHERE id=? AND (
+    (EXISTS (SELECT 1 FROM json_each(COALESCE((SELECT assignees FROM task_info WHERE task=tasks.id),json_array(member))) WHERE value=?)
+     AND NOT EXISTS (SELECT 1 FROM task_info WHERE task=tasks.id AND private=1)) OR ?=1) RETURNING id`)
    .bind(status,id,user.id,Number(user.admin)).first()
   return row?reply({}):error(403)
  }
  if(!user.admin)return error(403)
  if(action==='task'){
   const title=clean(data.title),details=clean(data.details)
-  if(!title||title.length>160||details.length>4000||typeof member!=='string'||typeof deadline!=='string'||
+  const ids=data.assignees??[member],restricted=data.private===true
+  if(!title||title.length>160||details.length>4000||!Array.isArray(ids)||!ids.length||ids.some(v=>typeof v!=='string')||
+   (data.private!==undefined&&typeof data.private!=='boolean')||typeof deadline!=='string'||
    !/^\d{4}-\d\d-\d\d$/.test(deadline)||!Number.isFinite(Date.parse(deadline))||new Date(deadline).toISOString().slice(0,10)!==deadline)return error(400)
-  if(!await db.prepare(`SELECT id FROM team WHERE id=? AND ${active}`).bind(member).first())return error(400)
-  const row=id?await db.prepare('UPDATE tasks SET title=?,details=?,deadline=?,member=? WHERE id=? RETURNING id').bind(title,details,deadline,member,id).first()
-   :await db.prepare('INSERT INTO tasks(title,details,deadline,member,id) VALUES(?,?,?,?,?) RETURNING id').bind(title,details,deadline,member,crypto.randomUUID()).first()
-  return row?reply({}):error(409)
+  const {results}=await db.prepare(`SELECT id,name FROM team WHERE ${active} AND (?=0 OR admin=1 OR id='owner')`).bind(Number(restricted)).all()
+  if(results.filter(m=>ids.includes(m.id)).length!==ids.length)return error(400)
+  const text=title+'\n'+details
+  const recipients=results.filter(m=>{
+   const name=m.name.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')
+   return new RegExp('(?<![\\p{L}\\p{N}_])@'+name+'(?![\\p{L}\\p{N}_])','iu').test(text)
+  }).map(m=>m.id)
+  const key=id||crypto.randomUUID()
+  const previous=id?await db.prepare(`SELECT COALESCE(assignees,json_array(member)) AS assigned,
+   (SELECT json_group_array(recipient) FROM mentions WHERE task=tasks.id) AS mentioned
+   FROM tasks LEFT JOIN task_info ON task=id WHERE id=? AND COALESCE(private,0)=?`).bind(id,Number(restricted)).first():null
+  if(id&&!previous)return error(409)
+  const save=id?'UPDATE tasks SET title=?,details=?,deadline=?,member=? WHERE id=?'
+   :'INSERT INTO tasks(title,details,deadline,member,id) VALUES(?,?,?,?,?)'
+  await db.batch([
+   db.prepare(save).bind(title,details,deadline,ids[0],key),
+   db.prepare('INSERT OR REPLACE INTO task_info(task,assignees,private) VALUES(?,?,?)').bind(key,JSON.stringify(ids),Number(restricted)),
+   db.prepare('DELETE FROM mentions WHERE task=? AND recipient NOT IN (SELECT value FROM json_each(?))').bind(key,JSON.stringify(recipients)),
+   db.prepare('INSERT OR IGNORE INTO mentions(task,recipient) SELECT ?,value FROM json_each(?)').bind(key,JSON.stringify(recipients))
+  ])
+  const assigned=JSON.parse(previous?.assigned||'[]'),mentioned=JSON.parse(previous?.mentioned||'[]')
+  waitUntil(notify(db,vapid,{id:key,title,private:restricted},ids.filter(v=>!assigned.includes(v)),recipients.filter(v=>!mentioned.includes(v))))
+  return reply({})
  }
  if(!id)return error(400)
  if(action==='deleteTask'){
@@ -98,13 +145,13 @@ async function manage(req,data,db){
   const name=clean(data.name),job=clean(data.job),department=clean(data.department)
   if(!name||name.length>100||job.length>80||department.length>80)return error(400)
   if(data.admin&&!user.owner)return error(403)
-  const row=await db.prepare(`UPDATE team SET name=?,job=?,department=?,admin=? WHERE id=? AND ${active} RETURNING id`)
-   .bind(name,job,department,Number(id===ownerId||data.admin===true),id).first()
+  const row=await db.prepare(`UPDATE team SET name=?,job=?,department=?,admin=? WHERE id=? AND (? OR admin=0) AND ${active} RETURNING id`)
+   .bind(name,job,department,Number(id===ownerId||data.admin===true),id,Number(user.owner)).first()
   return row?reply({}):error(409)
  }
  if(id===ownerId||id===user.id)return error(403)
  if(action==='remove'){
-  const row=await db.prepare('DELETE FROM team WHERE id=? AND NOT EXISTS (SELECT 1 FROM tasks WHERE member=?) RETURNING id').bind(id,id).first()
+  const row=await db.prepare('DELETE FROM team WHERE id=? AND NOT EXISTS (SELECT 1 FROM tasks WHERE member=?) AND NOT EXISTS (SELECT 1 FROM task_info,json_each(assignees) WHERE value=?) RETURNING id').bind(id,id,id).first()
   return row?reply({}):error(409)
  }
  if(action==='approve'){
@@ -124,6 +171,7 @@ export async function team(req){
  const db=await database()
  const now=Date.now()
  if(action==='logout'){
+  if(typeof data.endpoint==='string')await db.prepare('DELETE FROM devices WHERE endpoint=? AND member=(SELECT id FROM team WHERE session=?)').bind(data.endpoint,sessionHash(req)).run()
   await db.prepare('UPDATE team SET session=NULL,session_until=NULL WHERE session=?').bind(sessionHash(req)).run()
   return reply({},200,cookie(req,''))
  }
@@ -205,4 +253,12 @@ export async function team(req){
   }
  }
  return reply({},200,cookie(req,session))
+}
+
+export async function reminders(time){
+ const db=await database()
+ const tomorrow=new Date(time+29*3600000).toISOString().slice(0,10)
+ const {results}=await db.prepare(`SELECT id,title,COALESCE(private,0) AS private,COALESCE(assignees,json_array(member)) AS ids
+  FROM tasks LEFT JOIN task_info ON task=id WHERE deadline=? AND status!='done'`).bind(tomorrow).all()
+ for(const task of results)await notify(db,vapid,{...task,reminder:true},JSON.parse(task.ids))
 }

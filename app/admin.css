@@ -184,3 +184,8 @@ body:has(.workspace dialog[open]){overflow:hidden}
  .taskBody form{gap:14px}
  .taskBody textarea{min-height:96px}
 }
+
+.assignees{max-height:180px;overflow:auto;margin-top:8px}
+.workspace .assignees label{display:flex;align-items:center;gap:10px;padding:6px 0}
+.taskTools button[aria-pressed=true]{outline:2px solid var(--orange)}
+.taskMeta>*{overflow-wrap:anywhere}

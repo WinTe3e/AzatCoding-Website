@@ -18,14 +18,14 @@ globalThis.testEnv={
  },
  DB:{prepare(sql){
   const stmt=db.prepare(sql)
-  return {run:()=>stmt.run(),bind:(...args)=>({
+  return {first:()=>stmt.get(),run:()=>stmt.run(),bind:(...args)=>({
    first:()=>stmt.get(...args),all:()=>({results:stmt.all(...args)}),run:()=>stmt.run(...args)
   })}
  }}
 }
 registerHooks({
  resolve(specifier,context,next){
-  if(specifier==='cloudflare:workers')return {shortCircuit:true,url:'data:text/javascript,export const env=globalThis.testEnv'}
+  if(specifier==='cloudflare:workers')return {shortCircuit:true,url:'data:text/javascript,export const env=globalThis.testEnv,waitUntil=p=>p'}
   return next(specifier,context)
  },
  load(url,context,next){

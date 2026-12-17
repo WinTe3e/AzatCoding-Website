@@ -43,6 +43,7 @@ export default defineConfig(async () => {
         viteEnvironment: { name: "rsc", childEnvironments: ["ssr"] },
         inspectorPort: false,
         config: {
+          triggers: { crons: ["0 5 * * *"] },
           main: "./worker/index.ts",
           d1_databases: [{ binding: "DB" }],
           kv_namespaces: [{ binding: "IMAGES" }],

@@ -2,7 +2,7 @@
 import './admin.css'
 import {useIsMobile} from '../hooks/use-mobile'
 import {useEffect,useRef,useState} from 'react'
-import {CalendarDaysIcon,ChevronRightIcon,CopyIcon,UserRoundIcon,PlusIcon,PencilIcon,ArrowRightIcon,ClockIcon,KeyRoundIcon,LogOutIcon,CodeXmlIcon,LayoutDashboardIcon,ListChecksIcon,UsersIcon,UserPlusIcon,InboxIcon,FolderKanbanIcon,MenuIcon,XIcon,MoonIcon,GlobeIcon} from 'lucide-react'
+import {BellIcon,LockIcon,CalendarDaysIcon,ChevronRightIcon,CopyIcon,UserRoundIcon,PlusIcon,PencilIcon,ArrowRightIcon,ClockIcon,KeyRoundIcon,LogOutIcon,CodeXmlIcon,LayoutDashboardIcon,ListChecksIcon,UsersIcon,UserPlusIcon,InboxIcon,FolderKanbanIcon,MenuIcon,XIcon,MoonIcon,GlobeIcon} from 'lucide-react'
 import {Photo,Skeleton,Brand} from './Studio'
 
 function PhotoFields({item}){
@@ -68,9 +68,9 @@ function Projects({list,reload,report}){
  </>
 }
 
-const tabs={home:'Главная',tasks:'Задания',people:'Команда',access:'Вступление',leads:'Заявки с сайта',projects:'Проекты'}
-const tabIcons={home:LayoutDashboardIcon,tasks:ListChecksIcon,people:UsersIcon,access:UserPlusIcon,leads:InboxIcon,projects:FolderKanbanIcon}
-function Sidebar({tab,navigate,admin,busy,pendingCount}){
+const tabs={home:'Главная',tasks:'Задания',people:'Команда',mentions:'Уведомления',private:'Задачи админов',access:'Вступление',leads:'Заявки с сайта',projects:'Проекты'}
+const tabIcons={home:LayoutDashboardIcon,tasks:ListChecksIcon,people:UsersIcon,mentions:BellIcon,private:LockIcon,access:UserPlusIcon,leads:InboxIcon,projects:FolderKanbanIcon}
+function Sidebar({tab,navigate,admin,busy,pendingCount,unread}){
  const mobile=useIsMobile()
  const drawer=useRef(null)
  const [dark,setDark]=useState(()=>document.documentElement.dataset.theme!=='light')
@@ -85,11 +85,12 @@ function Sidebar({tab,navigate,admin,busy,pendingCount}){
    {mobile&&<button className="workspaceIcon" aria-label="Закрыть меню" onClick={()=>drawer.current.close()}><XIcon/></button>}
   </div>
   <nav aria-label="Разделы кабинета">
-   {Object.entries(tabs).slice(0,admin?6:3).map(([id,title])=>{
+   {Object.entries(tabs).slice(0,admin?undefined:4).map(([id,title])=>{
     const Icon=tabIcons[id]
     return <button className="sideAction" key={id} aria-current={tab===id?'page':undefined} disabled={busy}
      onClick={()=>{drawer.current?.close();navigate(id)}}>
      <Icon size={20} aria-hidden="true"/>{title}
+     {id==='mentions'&&unread>0&&<span className="sideCount">{unread}</span>}
      {id==='access'&&pendingCount>0&&<span className="sideCount">{pendingCount}</span>}
     </button>
    })}
@@ -127,7 +128,7 @@ function Entry({mode,setMode,invite,run,busy,error,firebase,report}){
   run({action:mode,...data,invite},()=>{
    if(reset)setMode('sent')
    else if(mode==='request')setMode('waiting')
-   else location.replace('/admin')
+   else location.replace(login?location.pathname+location.search:'/admin')
   })
  }
  return <main className="entry">
@@ -152,37 +153,98 @@ function Entry({mode,setMode,invite,run,busy,error,firebase,report}){
   </div>
  </main>
 }
+async function device(){
+ const registration=await navigator.serviceWorker?.getRegistration()
+ return registration?.pushManager?.getSubscription()
+}
+
+function PushSettings({pushKey}){
+ const [enabled,setEnabled]=useState(false),[pending,setPending]=useState(true),[error,setError]=useState('')
+ const supported='serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window
+ useEffect(()=>{
+  if(!supported)return
+  device().then(async sub=>{
+   if(sub)setEnabled((await request('/api?team',{action:'device',endpoint:sub.endpoint})).enabled)
+  }).catch(()=>setError('Не удалось проверить подписку.')).finally(()=>setPending(false))
+ },[supported])
+ async function toggle(){
+  setPending(true);setError('')
+  try{
+   if(enabled){
+    const sub=await device()
+    if(sub){
+     await request('/api?team',{action:'unsubscribe',endpoint:sub.endpoint})
+     await sub.unsubscribe()
+    }
+    setEnabled(false)
+   }else{
+    if(await Notification.requestPermission()!=='granted'){
+     setError('Разрешите уведомления в настройках сайта или устройства.')
+     return
+    }
+    await navigator.serviceWorker.register('/push.js')
+    const registration=await navigator.serviceWorker.ready
+    const subscription=await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:pushKey})
+    await request('/api?team',{action:'subscribe',subscription})
+    setEnabled(true)
+   }
+  }catch{setError('Не удалось изменить подписку. Проверьте разрешения и подключение к сети.')}
+  finally{setPending(false)}
+ }
+ return <section>
+  <h2>Уведомления на этом устройстве</h2>
+  <p>При упоминании, назначении задачи и за день до дедлайна.</p>
+  {supported?<button className="btn" disabled={pending} onClick={toggle}>{enabled?'Отключить уведомления':'Включить уведомления'}</button>:
+   <p>В этом браузере push недоступны. На iPhone добавьте сайт на экран «Домой» через «Поделиться» и откройте его с иконки.</p>}
+  {error&&<p role="alert">{error}</p>}
+ </section>
+}
+
 function TaskCard({task,name,onOpen}){
  return <button type="button" className="taskCard" aria-haspopup="dialog" onClick={onOpen}>
   <span className="taskLine"><span className={'state '+task.status}>{statuses[task.status]}</span><ChevronRightIcon size={20} aria-hidden="true"/></span>
-  <b>{task.title}</b>
+  <b>{task.private?'Только админы · ':''}{task.unread?'Новое упоминание · ':''}{task.title}</b>
   <span className="taskMeta">
    <span><UserRoundIcon size={16} aria-hidden="true"/>{name}</span>
    <time dateTime={task.deadline}><CalendarDaysIcon size={16} aria-hidden="true"/>До {date(task.deadline)}</time>
   </span>
  </button>
 }
-function TaskForm({members,task,run,member,close}){
+function TaskForm({members,task,run,member,close,restricted}){
+ const [ids,setIds]=useState(task?.assignees.filter(id=>members.some(m=>m.id===id))||(member?[member]:[]))
+ const details=useRef(null)
  function submit(event){
   event.preventDefault()
   const fields=Object.fromEntries(new FormData(event.currentTarget))
-  run({action:'task',id:task?.id,...fields},close)
+  run({action:'task',id:task?.id,...fields,assignees:ids,private:restricted},close)
  }
  return <form onSubmit={submit}>
   <label>Название<input name="title" required maxLength={160} defaultValue={task?.title}/></label>
-  <label>Описание<textarea name="details" maxLength={4000} defaultValue={task?.details}/></label>
-  <label>Исполнитель<select name="member" defaultValue={task?.member||member} required><option value="" disabled>Выберите участника</option>
-   {members.map(m=><option key={m.id} value={m.id}>{m.name}</option>)}
+  <label>Описание<textarea ref={details} name="details" maxLength={4000} defaultValue={task?.details}/></label>
+  <label>Упомянуть в описании<select value="" onChange={e=>{
+   const area=details.current
+   if(!e.target.value)return
+   area.setRangeText(' @'+e.target.value+' ',area.selectionStart,area.selectionEnd,'end')
+   area.focus()
+  }}><option value="" disabled>@Имя участника</option>
+   {members.map(m=><option key={m.id}>{m.name}</option>)}
   </select></label>
+  <div>Исполнители · {ids.length}
+   <button type="button" className="plain" onClick={()=>setIds(ids.length===members.length?[]:members.map(m=>m.id))}>{ids.length===members.length?'Снять выбор':'Выбрать всех'}</button>
+   <div className="assignees">{members.map(m=><label key={m.id}>
+    <input type="checkbox" checked={ids.includes(m.id)} onChange={e=>setIds(e.target.checked?[...ids,m.id]:ids.filter(id=>id!==m.id))}/>
+    {m.name} {m.department&&'· '+m.department}
+   </label>)}</div>
+  </div>
   <label>Дедлайн<input type="date" name="deadline" required defaultValue={task?.deadline}/></label>
-  <button className="btn">Сохранить</button>
+  <button disabled={!ids.length} className="btn">Сохранить</button>
  </form>
 }
-function TaskDialog({data,task,member,run,close,busy,error}){
+function TaskDialog({data,restricted,task,member,run,close,busy,error}){
  const dialog=useRef(null)
  const [editing,setEditing]=useState(!task)
  const {members,user}=data
- const assignee=members.find(m=>m.id===task?.member)
+ const names=members.filter(m=>task?.assignees.includes(m.id)).map(m=>m.name)
  useEffect(()=>{dialog.current.showModal()},[])
  function dismiss(){dialog.current.close()}
  return <dialog className="taskDialog" ref={dialog} aria-labelledby="task-title" onClose={close}
@@ -194,12 +256,12 @@ function TaskDialog({data,task,member,run,close,busy,error}){
    </div>
    {error&&<p role="alert">{error}</p>}
    <fieldset disabled={busy}>
-    {editing?<TaskForm members={members} task={task} member={member} run={run} close={dismiss}/>:<>
+    {editing?<TaskForm restricted={restricted} members={members} task={task} member={member} run={run} close={dismiss}/>:<>
      <dl>
-      <div><dt>Исполнитель</dt><dd>{assignee?.name||'Без исполнителя'}</dd></div>
+      <div><dt>Исполнители</dt><dd>{names.join(', ')}</dd></div>
       <div><dt>Дедлайн</dt><dd><time dateTime={task.deadline}>{date(task.deadline)}</time></dd></div>
       <div><dt id="task-status">Статус</dt><dd>
-       {user.admin||user.id===task.member?<select aria-labelledby="task-status" value={task.status} onChange={e=>run({action:'status',id:task.id,status:e.target.value})}>
+       {user.admin||task.assignees.includes(user.id)?<select aria-labelledby="task-status" value={task.status} onChange={e=>run({action:'status',id:task.id,status:e.target.value})}>
         {Object.entries(statuses).map(([id,name])=><option key={id} value={id}>{name}</option>)}
        </select>:<span className={'state '+task.status}>{statuses[task.status]}</span>}
       </dd></div>
@@ -215,31 +277,55 @@ function TaskDialog({data,task,member,run,close,busy,error}){
   </div>
  </dialog>
 }
-function Tasks({data,home,run,busy,error,report}){
+function Tasks({data,tab,run,busy,error,report}){
  const [member,setMember]=useState(''),[selected,select]=useState(null)
- const {members,user,tasks}=data
- const people=Object.fromEntries(members.map(m=>[m.id,m.name]))
- const visible=tasks.filter(t=>home?t.status!=='done':!member||t.member===member)
+ const [department,setDepartment]=useState(''),[status,setStatus]=useState('')
+ const home=tab==='home',mentions=tab==='mentions',restricted=tab==='private'
+ const {user}=data
+ const members=data.members.filter(m=>!restricted||m.admin||m.id==='owner')
+ const tasks=data.tasks.filter(t=>mentions?t.unread!=null:!!t.private===restricted)
+ const group=members.filter(m=>!department||m.department===department)
+ const visible=tasks.filter(t=>home?t.status!=='done':mentions||
+  ((!status||status===t.status)&&t.assignees.some(id=>group.some(m=>m.id===id)&&(!member||member===id))))
  const done=home?tasks.length-visible.length:0
  const current=tasks.find(t=>t.id===selected)
- function open(id){report('');select(id)}
+ useEffect(()=>{
+  const id=new URLSearchParams(location.search).get('task')
+  if(id&&tasks.some(t=>t.id===id)){
+   history.replaceState(history.state,'',location.pathname)
+   open(id)
+  }
+ },[])
+ function open(id){
+  report('');select(id)
+  if(tasks.some(t=>t.id===id&&t.unread))run({action:'read',id})
+ }
  return <>
   {home?<><div className="progressBox">
    <div><h2>Прогресс команды</h2><span>Открыто {visible.length} · Завершено {done} из {tasks.length}</span></div>
    <strong>{tasks.length?Math.round(done/tasks.length*100):0}%</strong>
    <progress aria-label="Завершено задач" max={tasks.length||1} value={done}/>
   </div>
-  <h2>Открытые задачи</h2></>:<div className="taskTools">
+  <h2>Открытые задачи</h2></>:mentions?<><PushSettings pushKey={data.pushKey}/><h2>Упоминания в задачах</h2></>:<div className="taskTools">
+   <label>Отдел<select value={department} onChange={e=>{setDepartment(e.target.value);setMember('')}}>
+    <option value="">Все отделы</option>
+    {[...new Set(members.map(m=>m.department).filter(Boolean))].map(d=><option key={d}>{d}</option>)}
+   </select></label>
    <label>Исполнитель<select value={member} onChange={e=>setMember(e.target.value)}>
     <option value="">Вся команда</option>
-    {members.map(m=><option value={m.id} key={m.id}>{m.name}</option>)}
+    {group.map(m=><option value={m.id} key={m.id}>{m.name}</option>)}
    </select></label>
+   <label>Статус<select value={status} onChange={e=>setStatus(e.target.value)}>
+    <option value="">Все статусы</option>
+    {Object.entries(statuses).map(([id,name])=><option key={id} value={id}>{name}</option>)}
+   </select></label>
+   <button className="btn light" aria-pressed={member===user.id} onClick={()=>{setDepartment('');setMember(member===user.id?'':user.id)}}>Мои задачи</button>
    {user.admin&&<button className="btn" aria-haspopup="dialog" onClick={()=>open('new')}><PlusIcon size={18} aria-hidden="true"/>Новая задача</button>}
   </div>}
-  {!visible.length?<p>{home?'Нет открытых задач.':'Задач пока нет.'}</p>:<div className="taskCards">
-   {visible.map(t=><TaskCard key={t.id} task={t} name={people[t.member]||'Без исполнителя'} onOpen={()=>open(t.id)}/>)}
+  {!visible.length?<p>{mentions?'Упоминаний пока нет.':home?'Нет открытых задач.':'Задач пока нет.'}</p>:<div className="taskCards">
+   {visible.map(t=><TaskCard key={t.id} task={t} name={data.members.filter(m=>t.assignees.includes(m.id)).map(m=>m.name).join(', ')} onOpen={()=>open(t.id)}/>)}
   </div>}
-  {(current||selected==='new')&&<TaskDialog {...{data,member,run,busy,error}} task={current} close={()=>open(null)}/>}
+  {(current||selected==='new')&&<TaskDialog data={{members,user}} restricted={restricted||!!current?.private} {...{member,run,busy,error}} task={current} close={()=>open(null)}/>}
  </>
 }
 
@@ -267,7 +353,7 @@ function People({data,run}){
       {user.owner&&m.id!==user.id&&<label><input type="checkbox" name="admin" defaultChecked={!!m.admin}/> Права администратора</label>}
       <button className="btn">Сохранить</button>
      </form>
-     {m.id!==user.id&&(tasks.some(t=>t.member===m.id)?<p>Перед отзывом доступа переназначьте задачи участника.</p>:<button className="plain" onClick={()=>confirm('Отозвать доступ для '+m.name+'?')&&run({action:'remove',id:m.id})}>Отозвать доступ</button>)}
+     {m.id!==user.id&&(tasks.some(t=>t.assignees.includes(m.id))?<p>Перед отзывом доступа переназначьте задачи участника.</p>:<button className="plain" onClick={()=>confirm('Отозвать доступ для '+m.name+'?')&&run({action:'remove',id:m.id})}>Отозвать доступ</button>)}
     </details>}
    </div>)}
   </div>)}
@@ -321,29 +407,47 @@ function PasswordForm({email,run,report}){
   {saved&&<p role="status">Пароль изменён. При следующем входе используйте новый пароль.</p>}
  </form>
 }
-export default function Admin(){
- const [data,setData]=useState(null),[tab,setTab]=useState('home')
+export default function Admin({section='home'}){
+ const [data,setData]=useState(null)
+ const tab=data?.user?.admin||['home','people','tasks','mentions','password'].includes(section)?section:'home'
  const [mode,setMode]=useState('login'),[invite,setInvite]=useState('')
  const [busy,setBusy]=useState(false),[error,report]=useState(''),[items,setItems]=useState(null)
  const user=data?.user
  const pendingCount=data?.pending?.filter(m=>!(m.invite_until>Date.now())).length
  useEffect(()=>{
+  const manifest=document.createElement('link')
+  manifest.rel='manifest';manifest.href='/admin.webmanifest'
+  document.head.append(manifest)
   if(location.hash.startsWith('#invite=')){
    setInvite(location.hash.slice(8));setMode('activate')
    setData({user:null})
   }else if(new URLSearchParams(location.search).has('request')){
    setMode('request');setData({user:null})
   }else request('/api?team').then(setData).catch(e=>{report(e.message);setData({user:null})})
+  return ()=>manifest.remove()
  },[])
  async function run(payload,after){
   setBusy(true);report('')
   try{
+   if(payload.action==='logout')payload.endpoint=(await device().catch(()=>null))?.endpoint
    const result=await request('/api?team',payload)
    after?.(result)
    if(user&&!['logout','changePassword'].includes(payload.action))setData(await request('/api?team'))
   }catch(e){report(e.message)}
   finally{setBusy(false)}
  }
+ useEffect(()=>{
+  if(!user||busy)return
+  let active=true
+  const timer=setInterval(async()=>{
+   if(document.hidden||document.querySelector('dialog[open]'))return
+   try{
+    const fresh=await request('/api?team')
+    if(active)setData(fresh)
+   }catch{/* Retry on the next refresh. */}
+  },30000)
+  return ()=>{active=false;clearInterval(timer)}
+ },[user,busy])
  const endpoint=tab==='leads'?'/api?leads':tab==='projects'?'/api':null
  useEffect(()=>{
   if(!endpoint||!user?.admin)return
@@ -353,21 +457,11 @@ export default function Admin(){
  },[endpoint,user?.admin])
  if(!data)return <main className="wrap"><Skeleton type="rows"/></main>
  if(!user)return <Entry firebase={data.firebase} {...{mode,setMode,invite,run,busy,error,report}}/>
- async function navigate(next){
-  if(next===tab&&next==='projects')return
-  setBusy(true);report('')
-  try{
-   const fresh=await request('/api?team')
-   setData(fresh)
-   if(next===tab&&next==='leads')setItems(await request('/api?leads'))
-   else if(next!==tab)setItems(null)
-   setTab(fresh.user?.admin||['home','tasks','people','password'].includes(next)?next:'home')
-   if(next!==tab)window.scrollTo(0,0)
-  }catch(e){report(e.message)}
-  finally{setBusy(false)}
+ function navigate(next){
+  location.assign(next==='home'?'/admin':'/admin-'+next)
  }
  return <div className="workspace">
-  <Sidebar {...{tab,navigate,busy,pendingCount}} admin={user.admin}/>
+  <Sidebar unread={data.tasks.filter(t=>t.unread).length} {...{tab,navigate,busy,pendingCount}} admin={user.admin}/>
   <main className="workspaceMain">
    <div className="workspaceTop">
     <h1>{tab==='password'?'Сменить пароль':tabs[tab]}</h1>
@@ -378,7 +472,7 @@ export default function Admin(){
   {error&&<p role="alert">{error}</p>}
   <fieldset disabled={busy}>
    {tab==='password'&&<PasswordForm email={user.email} run={run} report={report}/>}
-   {(tab==='home'||tab==='tasks')&&<Tasks key={tab} home={tab==='home'} {...{data,run,busy,error,report}}/>}
+   {['home','tasks','mentions','private'].includes(tab)&&<Tasks key={tab} tab={tab} {...{data,run,busy,error,report}}/>}
    {tab==='people'&&<People {...{data,run}}/>}
    {user.admin&&tab==='access'&&<Access pending={data.pending} run={run}/>}
    {user.admin&&endpoint&&(!items?!error&&<Skeleton type="rows"/>:tab==='leads'?<Leads leads={items}/>:<Projects list={items} reload={async()=>setItems(await request('/api'))} report={report}/>)}
